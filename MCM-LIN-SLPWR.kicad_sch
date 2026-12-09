@@ -6,7 +6,7 @@
 	(paper "A4")
 	(title_block
 		(title "MCM-LIN")
-		(date "2026-11-10")
+		(date "2026-12-09")
 		(rev "v1.2")
 		(company "Melexis")
 	)
@@ -4292,7 +4292,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(uuid "ff4dae53-ba55-4739-81cf-bf13d4a0d471")
 		(property "Reference" "R21"
@@ -4303,7 +4303,7 @@
 				)
 			)
 		)
-		(property "Value" "/"
+		(property "Value" "~"
 			(at 149.86 35.56 90)
 			(effects
 				(font

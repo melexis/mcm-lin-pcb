@@ -6,7 +6,7 @@
 	(paper "A4")
 	(title_block
 		(title "MCM-LIN")
-		(date "2026-11-10")
+		(date "2026-12-09")
 		(rev "v1.2")
 		(company "Melexis")
 	)
@@ -6242,7 +6242,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "82c47c01-0f33-4c65-bef0-485a5d2217e2")
 		(property "Reference" "C20"
 			(at 127 148.59 0)
@@ -6253,7 +6253,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "/"
+		(property "Value" "~"
 			(at 127 151.13 0)
 			(effects
 				(font
@@ -7500,7 +7500,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "db046855-8425-45fa-8524-84ae99f6049b")
 		(property "Reference" "C5"
 			(at 144.78 105.41 0)
@@ -7511,7 +7511,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "/"
+		(property "Value" "~"
 			(at 144.78 107.95 0)
 			(effects
 				(font

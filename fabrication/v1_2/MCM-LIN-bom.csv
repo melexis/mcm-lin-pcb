@@ -20,7 +20,7 @@
 19;"C18";"C_0805_2012Metric";1;"10nF";;;
 20;"R29,R12,R3,R37,R40";"R_0402_1005Metric";5;"4k7";;;
 21;"R20";"R_0402_1005Metric";1;"0R";;;
-22;"R13,R33,R21,R32,R34";"R_0402_1005Metric";5;"/";;;
+22;"R13,R33,R21,R32,R34";"R_0402_1005Metric";5;"~";;;
 23;"C17";"C_0402_1005Metric";1;"1uF";;;
 24;"FID1,FID2,FID3,FID4";"Fiducial_0.75mm_Mask1.5mm";4;"Fiducial";;;
 25;"C13,C2,C6,C8,C16";"C_0402_1005Metric";5;"100nF";;;
@@ -40,7 +40,7 @@
 39;"D7,D6";"LED_0603_1608Metric";2;"150060VS55040";;;
 40;"R9";"R_0402_1005Metric";1;"160R";;;
 41;"R36";"R_1206_3216Metric";1;"1k";;;
-42;"C5,C20";"C_0402_1005Metric";2;"/";;;
+42;"C5,C20";"C_0402_1005Metric";2;"~";;;
 43;"Q1,Q4,Q6";"SOT-323_SC-70";3;"2N7002W";;;
 44;"Q5,Q2";"SOT-323_SC-70";2;"BSS84W-7-F";;;
 45;"L1";"HPC4018NF-Series";1;"6.8uH";;;
@@ -54,5 +54,3 @@
 53;"C1";"C_1210_3225Metric";1;"2.2uF";;;
 54;"TP11,TP9,TP6,TP4,TP3,TP12,TP5";"TestPoint_Pad_D1.0mm";7;"TestPoint";;;
 55;"TP8,TP2,TP10,TP7,TP1";"TestPoint_Pad_D1.5mm";5;"TestPoint";;;
-56;"LOG2";"LOGO";1;"MLX_Logo";;;
-57;"LOG1";"LOGO-SILK";1;"MLX_Logo";;;
