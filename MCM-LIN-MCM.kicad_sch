@@ -5420,7 +5420,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(uuid "121686ee-d63e-4f46-b1be-7c3847d981ae")
 		(property "Reference" "J3"
@@ -7508,7 +7508,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Melexis:ESP32-S3-WROOM-2"
+		(property "Footprint" "RF_Module:ESP32-S3-WROOM-1"
 			(at 118.11 64.77 0)
 			(effects
 				(font

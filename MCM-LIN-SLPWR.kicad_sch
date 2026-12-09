@@ -3201,7 +3201,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(uuid "7039f4a1-3188-4b93-990f-580f3f4ad13a")
 		(property "Reference" "J2"

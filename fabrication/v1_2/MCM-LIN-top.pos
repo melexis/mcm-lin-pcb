@@ -1,4 +1,4 @@
-### Footprint positions - created on 2026-12-09T14:26:58+0100 ###
+### Footprint positions - created on 2026-12-09T15:40:13+0100 ###
 ### Printed by KiCad version 9.0.9-9.0.9~ubuntu25.10.1
 ## Unit = mm, Angle = deg.
 ## Side : top
@@ -20,7 +20,7 @@ C15       10uF                    C_1206_3216Metric                             
 C16       100nF                   C_0402_1005Metric                                          70.1200   -49.7220  -90.0000  top
 C17       1uF                     C_0402_1005Metric                                          69.1040   -49.7220   90.0000  top
 C18       10nF                    C_0805_2012Metric                                          79.8750   -88.7500  -90.0000  top
-C20       /                       C_0402_1005Metric                                          86.8000   -66.0250    0.0000  top
+C20       ~                       C_0402_1005Metric                                          86.8000   -66.0250    0.0000  top
 C21       100nF                   C_0603_1608Metric                                          82.1063   -73.0750   90.0000  top
 C22       100nF                   C_0603_1608Metric                                          89.4250   -69.5750  -90.0000  top
 C23       1nF                     C_0603_1608Metric                                          82.1063   -76.1750  -90.0000  top
@@ -101,7 +101,7 @@ R42       5k1                     R_0402_1005Metric                             
 U1        AZ1117CR-3.3TRG1        SOT-89-3                                                   63.1096   -49.9252   90.0000  top
 U2        LMR16006YQ              SOT-23-6                                                   63.8087   -73.2170    0.0000  top
 U4        VN7040ASTR              SO-8_3.9x4.9mm_P1.27mm                                     75.9678   -83.2428  -90.0000  top
-U5        ESP32-S3-WROOM-1-N16R8  ESP32-S3-WROOM-2                                           81.9000   -51.9180    0.0000  top
+U5        ESP32-S3-WROOM-1-N16R8  ESP32-S3-WROOM-1                                           81.9000   -51.9180    0.0000  top
 U7        TJA1021TK/20            DFN-8-1EP_3x3mm_P0.65mm_EP1.55x2.4mm                       79.1187   -74.4000    0.0000  top
 U8        TL331KDBVR              SOT-23-5                                                   86.3500   -69.7250    0.0000  top
 ## End
