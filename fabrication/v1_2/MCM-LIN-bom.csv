@@ -14,7 +14,7 @@
 13;"J4";"J_Wurth_WR-WTB_61900411121";1;"61900411121";;;
 14;"R28";"R_0402_1005Metric";1;"3k3";;;
 15;"D11,D12,D13";"D_SOD-923";3;"ESD9B5.0ST5G";;;
-16;"J3";"PinHeader_1x06_P2.00mm_Vertical";1;"Conn_02x03_Odd_Even";;;
+16;"J3";"PinHeader_1x06_P2.00mm_Vertical";1;"~";;;
 17;"C4,C11,C12";"C_0402_1005Metric";3;"470pF";;;
 18;"D14";"D_SOD-323";1;"PESD1LIN";;;
 19;"C18";"C_0805_2012Metric";1;"10nF";;;
@@ -33,7 +33,7 @@
 32;"R31";"R_0402_1005Metric";1;"6k8";;;
 33;"U7";"DFN-8-1EP_3x3mm_P0.65mm_EP1.55x2.4mm";1;"TJA1021TK/20";;;
 34;"R10";"R_0402_1005Metric";1;"430R";;;
-35;"J2";"PinHeader_1x02_P2.54mm_Vertical";1;"Conn_01x02";;;
+35;"J2";"PinHeader_1x02_P2.54mm_Vertical";1;"~";;;
 36;"R8,R7,R6";"R_0402_1005Metric";3;"15k";;;
 37;"C7";"C_0805_2012Metric";1;"100nF";;;
 38;"U4";"SO-8_3.9x4.9mm_P1.27mm";1;"VN7040ASTR";;;

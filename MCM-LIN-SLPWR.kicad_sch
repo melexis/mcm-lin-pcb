@@ -2322,6 +2322,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -2386,6 +2392,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "R8")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "R?")
 					(unit 1)
 				)
 			)
@@ -2457,6 +2469,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "C?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -2520,6 +2538,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "#PWR0186")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
 					(unit 1)
 				)
 			)
@@ -2592,6 +2616,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "R?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -2656,6 +2686,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "R6")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "R?")
 					(unit 1)
 				)
 			)
@@ -2728,6 +2764,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "D?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -2791,6 +2833,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "R7")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "R?")
 					(unit 1)
 				)
 			)
@@ -2863,6 +2911,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "R?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -2926,6 +2980,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "#PWR0189")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
 					(unit 1)
 				)
 			)
@@ -2995,6 +3055,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -3056,6 +3122,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "#PWR032")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
 					(unit 1)
 				)
 			)
@@ -3125,6 +3197,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -3191,6 +3269,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -3213,7 +3297,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Conn_01x02"
+		(property "Value" "~"
 			(at 151.1299 64.77 0)
 			(effects
 				(font
@@ -3258,6 +3342,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "J2")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "J?")
 					(unit 1)
 				)
 			)
@@ -3331,6 +3421,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "D?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -3392,6 +3488,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "#PWR039")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
 					(unit 1)
 				)
 			)
@@ -3464,6 +3566,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "R?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -3530,6 +3638,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -3591,6 +3705,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "#PWR034")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
 					(unit 1)
 				)
 			)
@@ -3663,6 +3783,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "C?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -3729,6 +3855,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -3792,6 +3924,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "TP12")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "TP?")
 					(unit 1)
 				)
 			)
@@ -3865,6 +4003,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "D?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -3931,6 +4075,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -3993,6 +4143,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "#PWR0176")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
 					(unit 1)
 				)
 			)
@@ -4081,6 +4237,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "U?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -4151,6 +4313,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "R?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -4217,6 +4385,12 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "TP?")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -4280,6 +4454,12 @@
 			(project "MCM-LIN"
 				(path "/10a668bb-e341-4631-a862-dadf8a9a10bc/21b6716c-4e9d-4023-be1b-784c50e050b4"
 					(reference "#PWR0185")
+					(unit 1)
+				)
+			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "#PWR?")
 					(unit 1)
 				)
 			)
@@ -4350,6 +4530,18 @@
 					(unit 1)
 				)
 			)
+			(project "MCM-LIN-SLPWR"
+				(path "/9786810c-44a8-400b-873e-9328ef3a55e0"
+					(reference "R?")
+					(unit 1)
+				)
+			)
 		)
 	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
 )

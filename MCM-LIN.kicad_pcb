@@ -4270,7 +4270,7 @@
 				)
 			)
 		)
-		(property "Value" "Conn_02x03_Odd_Even"
+		(property "Value" "~"
 			(at 0 12.06 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -10893,7 +10893,7 @@
 				)
 			)
 		)
-		(property "Value" "Conn_01x02"
+		(property "Value" "~"
 			(at 0 4.87 90)
 			(layer "F.Fab")
 			(hide yes)
