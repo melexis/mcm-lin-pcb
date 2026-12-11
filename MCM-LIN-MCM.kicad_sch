@@ -6,7 +6,7 @@
 	(paper "A4")
 	(title_block
 		(title "MCM-LIN")
-		(date "2026-11-10")
+		(date "2026-12-09")
 		(rev "v1.2")
 		(company "Melexis")
 	)
@@ -5420,7 +5420,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(uuid "121686ee-d63e-4f46-b1be-7c3847d981ae")
 		(property "Reference" "J3"
@@ -5431,7 +5431,7 @@
 				)
 			)
 		)
-		(property "Value" "Conn_02x03_Odd_Even"
+		(property "Value" "~"
 			(at 171.45 49.53 0)
 			(effects
 				(font
@@ -6899,7 +6899,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "75c1c33c-38a2-4d9a-9cd0-d1c41eaa0048")
 		(property "Reference" "R33"
 			(at 124.46 109.22 0)
@@ -6910,7 +6910,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "/"
+		(property "Value" "~"
 			(at 125.73 111.76 0)
 			(effects
 				(font
@@ -7508,7 +7508,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Melexis:ESP32-S3-WROOM-2"
+		(property "Footprint" "RF_Module:ESP32-S3-WROOM-1"
 			(at 118.11 64.77 0)
 			(effects
 				(font
@@ -8727,7 +8727,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(uuid "c123767f-bf20-4e1e-85ce-e10a4bfb3ebe")
 		(property "Reference" "R13"
@@ -8739,7 +8739,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "/"
+		(property "Value" "~"
 			(at 148.59 87.6299 0)
 			(effects
 				(font
@@ -8864,7 +8864,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "ca519420-48db-4eb8-b286-14d6af3b7afd")
 		(property "Reference" "R32"
 			(at 119.38 109.22 0)
@@ -8875,7 +8875,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "/"
+		(property "Value" "~"
 			(at 120.65 111.76 0)
 			(effects
 				(font
@@ -9204,7 +9204,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "db46357a-2240-4019-addb-8038c1793978")
 		(property "Reference" "R34"
 			(at 129.54 109.22 0)
@@ -9215,7 +9215,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "/"
+		(property "Value" "~"
 			(at 130.81 111.76 0)
 			(effects
 				(font

@@ -13,6 +13,7 @@
 
 ## Version 1.2
 
-* Add power jack voltage range and polarity in silkscreen
-* Update R12 to 4k7
-* Update D5 to SD106WS
+* Fix: ESP32 footprint exposed path being off
+* Add: power jack voltage range and polarity in silkscreen
+* Update: R12 to 4k7
+* Update: D5 to SD106WS
