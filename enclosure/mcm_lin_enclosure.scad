@@ -1,0 +1,310 @@
+// ============================================================================
+// Melexis Compact Master LIN (MCM-LIN v1.2) — 3D Printable Enclosure
+// Parametric OpenSCAD Model (Bottom Tray + Solid Top Cover)
+//
+// Coordinates match KiCad 3D export origin (PCB Top-Left = [60.0, -45.0, 0.0])
+// when `center_for_printing = false`. When `center_for_printing = true`
+// (default), parts are centered and oriented flat on the Z=0 build plate
+// for 100% support-free FDM/SLA 3D printing.
+// ============================================================================
+
+/* [Render Selection] */
+// Which part(s) to render: "print_plate" (both ready to print), "bottom", "top", "assembly"
+part = "print_plate"; // ["print_plate", "bottom", "top", "assembly"]
+
+// Fastener type in top cover bosses: "self_tap" (Ø2.25mm for M2.5 screws) or "heat_insert" (Ø3.5mm for M2.5 inserts)
+fastener_mode = "self_tap"; // ["self_tap", "heat_insert"]
+
+/* [PCB Reference Dimensions (mm) - Do Not Modify for v1.2] */
+pcb_x0 = 60.00;
+pcb_x1 = 95.00;   // 35.00 mm width
+pcb_y0 = -91.00;  // Bottom (South) edge
+pcb_y1 = -45.00;  // Top (North) edge (46.00 mm length)
+pcb_z_bot = 0.00;
+pcb_z_top = 1.60;
+
+// Mounting holes (3x Ø2.90 mm for M2.5 screws)
+hole_bl = [62.50, -88.50];
+hole_br = [92.50, -88.50];
+hole_c  = [77.50, -68.50];
+
+// Key Component Coordinates
+esp32_y_max = -39.168; // Overhangs top edge (-45.0) by 5.832 mm
+usbc_y_center = -60.70;
+usbc_width = 9.50;     // 8.94 mm body + clearance
+usbc_z_top = 5.20;     // 4.91 mm body + clearance
+
+dc_jack_y_min = -85.65;
+dc_jack_y_max = -76.05; // 9.00 mm body + 0.30 mm clearance per side
+dc_jack_z_top = 12.60;  // 12.30 mm body + 0.30 mm clearance
+
+lin_hdr_x_min = 88.80;
+lin_hdr_y_min = -85.70;
+lin_hdr_y_max = -74.90;
+
+// Status LEDs (0603 SMD, top at Z=2.70 mm)
+led_d1  = [65.573, -46.293]; // +3.3V (Red)
+led_d10 = [92.574, -46.800]; // LED2 (Red)
+led_d7  = [94.100, -46.800]; // LED1 (Green)
+led_d6  = [93.125, -73.700]; // VOUT (Green)
+
+/* [Enclosure Parameters (mm)] */
+pcb_xy_clearance = 0.35;
+north_antenna_ext = 6.65; // Clears 5.83 mm ESP32 antenna overhang by 0.82 mm
+wall_thickness = 2.00;
+floor_thickness = 2.00;
+roof_thickness = 2.00;
+standoff_height = 3.00;   // Clears -2.31 mm THT pins by 0.69 mm
+internal_top_height = 11.50; // Z=1.60 to Z=13.10 mm (clears 12.30 mm DC jack)
+corner_radius = 3.20;
+lip_height = 1.20;
+lip_clearance = 0.15;
+
+// Derived Enclosure Bounds in KiCad Frame
+in_x0 = pcb_x0 - pcb_xy_clearance;                 // 59.65
+in_x1 = pcb_x1 + pcb_xy_clearance;                 // 95.35
+in_y0 = pcb_y0 - pcb_xy_clearance;                 // -91.35
+in_y1 = pcb_y1 + north_antenna_ext;                // -38.35
+
+out_x0 = in_x0 - wall_thickness;                   // 57.65 (flush with DC jack at 57.70)
+out_x1 = in_x1 + wall_thickness;                   // 97.35 (width = 39.70 mm)
+out_y0 = in_y0 - wall_thickness;                   // -93.35
+out_y1 = in_y1 + wall_thickness;                   // -36.35 (length = 57.00 mm)
+
+z_bot_ext = pcb_z_bot - standoff_height - floor_thickness; // -5.00
+z_split   = pcb_z_top;                                     // +1.60
+z_top_in  = pcb_z_top + internal_top_height;               // +13.10
+z_top_ext = z_top_in + roof_thickness;                     // +15.10 (total H = 20.10 mm)
+
+$fn = 64;
+
+// Helper: 2D Rounded Rectangle from [x0, y0] to [x1, y1]
+module rounded_rect_2d(x0, y0, x1, y1, r) {
+    hull() {
+        translate([x0 + r, y0 + r]) circle(r = r);
+        translate([x1 - r, y0 + r]) circle(r = r);
+        translate([x1 - r, y1 - r]) circle(r = r);
+        translate([x0 + r, y1 - r]) circle(r = r);
+    }
+}
+
+// ============================================================================
+// BOTTOM TRAY (Z = -5.00 to +1.60 mm + interlocking lip)
+// ============================================================================
+module bottom_tray() {
+    difference() {
+        union() {
+            // 1. Main outer shell from z_bot_ext (-5.00) to z_split (+1.60)
+            translate([0, 0, z_bot_ext])
+                linear_extrude(height = z_split - z_bot_ext)
+                    rounded_rect_2d(out_x0, out_y0, out_x1, out_y1, corner_radius);
+
+            // 2. Inner interlocking alignment lip (Z = +1.60 to +2.80) along North & South walls
+            translate([0, 0, z_split])
+                linear_extrude(height = lip_height)
+                    difference() {
+                        rounded_rect_2d(in_x0 - 0.9, in_y0 - 0.9, in_x1 + 0.9, in_y1 + 0.9, max(0.5, corner_radius - wall_thickness + 0.9));
+                        rounded_rect_2d(in_x0, in_y0, in_x1, in_y1, max(0.2, corner_radius - wall_thickness));
+                        // Clearances at West/East connector zones
+                        translate([out_x0 - 1, usbc_y_center - 7, 0]) square([10, 14]);
+                        translate([out_x0 - 1, dc_jack_y_min - 1, 0]) square([10, dc_jack_y_max - dc_jack_y_min + 2]);
+                        translate([lin_hdr_x_min, lin_hdr_y_min - 1, 0]) square([12, lin_hdr_y_max - lin_hdr_y_min + 2]);
+                    }
+        }
+
+        // Subtract main interior cavity above floor (Z = -3.00 to +3.00)
+        translate([0, 0, pcb_z_bot - standoff_height])
+            linear_extrude(height = standoff_height + (z_split - pcb_z_bot) + lip_height + 1.0)
+                rounded_rect_2d(in_x0, in_y0, in_x1, in_y1, max(0.2, corner_radius - wall_thickness));
+
+        // Subtract USB-C overmold relief notch on West outer wall if overlapping split
+        translate([out_x0 - 0.5, usbc_y_center - 6.3, pcb_z_top - 0.4])
+            cube([1.1 + 0.5, 12.6, 8.0]);
+    }
+
+    // 3. Add Standoffs, Anti-Flex Corner Ledges, and PCB Cradle Walls inside cavity
+    difference() {
+        union() {
+            // 3x M2.5 Standoff Pillars (Z = -3.00 to 0.00)
+            for (pt = [hole_bl, hole_br, hole_c]) {
+                translate([pt[0], pt[1], pcb_z_bot - standoff_height])
+                    cylinder(d = 5.60, h = standoff_height);
+            }
+
+            // Corner gussets tying BL and BR standoffs to walls (Z = -3.00 to 0.00)
+            translate([in_x0, in_y0, pcb_z_bot - standoff_height])
+                cube([hole_bl[0] - in_x0 + 1.5, hole_bl[1] - in_y0 + 1.5, standoff_height]);
+            translate([hole_br[0] - 1.5, in_y0, pcb_z_bot - standoff_height])
+                cube([in_x1 - (hole_br[0] - 1.5), hole_br[1] - in_y0 + 1.5, standoff_height]);
+
+            // Anti-flex PCB support ledges under Top-Left, Mid-Left, and Top-Right edges (Z = -3.00 to 0.00)
+            // Top-Left corner & upper-left edge
+            translate([in_x0, -54.50, pcb_z_bot - standoff_height])
+                cube([(pcb_x0 + 1.20) - in_x0, (-44.65) - (-54.50), standoff_height]);
+            // Top-Left North edge tab (X = 60.0 to 68.0, Y = -45.35 to -43.80)
+            translate([pcb_x0, pcb_y1 - 1.20, pcb_z_bot - standoff_height])
+                cube([8.00, 1.55, standoff_height]);
+            // Mid-Left edge between USB-C and DC Jack
+            translate([in_x0, -74.50, pcb_z_bot - standoff_height])
+                cube([(pcb_x0 + 1.20) - in_x0, (-66.00) - (-74.50), standoff_height]);
+            // Top-Right corner & upper-right edge
+            translate([pcb_x1 - 1.20, -66.50, pcb_z_bot - standoff_height])
+                cube([in_x1 - (pcb_x1 - 1.20), (-44.65) - (-66.50), standoff_height]);
+
+            // North PCB stop rib (Z = -3.00 to +1.60) extending all the way down to the base floor
+            translate([in_x0, pcb_y1 + pcb_xy_clearance, pcb_z_bot - standoff_height])
+                cube([(72.40 - in_x0), 1.60, standoff_height + (pcb_z_top - pcb_z_bot)]);
+            translate([91.40, pcb_y1 + pcb_xy_clearance, pcb_z_bot - standoff_height])
+                cube([(in_x1 - 91.40), 1.60, standoff_height + (pcb_z_top - pcb_z_bot)]);
+        }
+
+        // Subtract M2.5 screw clearance holes (Ø2.80 mm) straight through base and standoffs
+        for (pt = [hole_bl, hole_br, hole_c]) {
+            translate([pt[0], pt[1], z_bot_ext - 0.1])
+                cylinder(d = 2.80, h = standoff_height + floor_thickness + 0.5);
+        }
+    }
+}
+
+module bottom_tray_complete() {
+    difference() {
+        bottom_tray();
+        for (pt = [hole_bl, hole_br, hole_c]) {
+            // Through hole Ø2.80 mm all the way through the base floor (no floating counterbore overhang)
+            translate([pt[0], pt[1], z_bot_ext - 0.1])
+                cylinder(d = 2.80, h = standoff_height + floor_thickness + 1.0);
+        }
+    }
+}
+
+// ============================================================================
+// TOP COVER (Z = +1.60 to +15.10 mm, Solid Top, No Ventilation Slots)
+// ============================================================================
+module top_cover_complete() {
+    boss_bore_d = (fastener_mode == "heat_insert") ? 3.50 : 2.25;
+
+    difference() {
+        union() {
+            // 1. Main outer shell from z_split (+1.60) to z_top_ext (+15.10)
+            difference() {
+                translate([0, 0, z_split])
+                    linear_extrude(height = z_top_ext - z_split)
+                        rounded_rect_2d(out_x0, out_y0, out_x1, out_y1, corner_radius);
+
+                // Main interior cavity (Z = +1.60 to +13.10)
+                translate([0, 0, z_split - 0.1])
+                    linear_extrude(height = internal_top_height + 0.1)
+                        rounded_rect_2d(in_x0, in_y0, in_x1, in_y1, max(0.2, corner_radius - wall_thickness));
+
+                // Female interlocking lip recess (Z = +1.60 to +2.95)
+                translate([0, 0, z_split - 0.05])
+                    linear_extrude(height = lip_height + 0.20)
+                        rounded_rect_2d(
+                            in_x0 - 0.9 - lip_clearance,
+                            in_y0 - 0.9 - lip_clearance,
+                            in_x1 + 0.9 + lip_clearance,
+                            in_y1 + 0.9 + lip_clearance,
+                            max(0.5, corner_radius - wall_thickness + 0.9 + lip_clearance)
+                        );
+            }
+
+            // 2. 3x Top M2.5 Screw Bosses (Z = +1.60 to +13.10) clamping PCB
+            // Center Boss (Ø5.60 mm)
+            translate([hole_c[0], hole_c[1], z_split])
+                cylinder(d = 5.60, h = internal_top_height);
+            // Bottom-Left & Bottom-Right Bosses (Ø5.10 mm to clear J10 & J4 by >0.55 mm)
+            for (pt = [hole_bl, hole_br]) {
+                translate([pt[0], pt[1], z_split])
+                    cylinder(d = 5.10, h = internal_top_height);
+            }
+            // Corner gussets to South/Side walls (kept south of Y = -85.85 to clear J10 & J4)
+            translate([in_x0, in_y0, z_split])
+                cube([hole_bl[0] - in_x0 + 1.2, (-86.00) - in_y0, internal_top_height]);
+            translate([hole_br[0] - 1.2, in_y0, z_split])
+                cube([in_x1 - (hole_br[0] - 1.2), (-86.00) - in_y0, internal_top_height]);
+
+            // 3. Anti-Flex Top Hold-Down Pillars pressing on clear PCB edge zones (Z = +1.60 to +13.10)
+            // Top-Left corner hold-down (X = 59.65..61.30, Y = -46.40..-44.65)
+            translate([in_x0, -46.40, z_split])
+                cube([61.30 - in_x0, (-44.65) - (-46.40), internal_top_height]);
+            // Mid-Left hold-down between USB-C and DC Jack (X = 59.65..61.20, Y = -67.40..-65.60)
+            translate([in_x0, -67.40, z_split])
+                cube([61.20 - in_x0, (-65.60) - (-67.40), internal_top_height]);
+            // Mid-Right hold-down at FID4 clear zone (X = 93.70..95.35, Y = -66.30..-64.20)
+            translate([93.70, -66.30, z_split])
+                cube([in_x1 - 93.70, (-64.20) - (-66.30), internal_top_height]);
+
+            // 4. Downward LED Light-Baffle Chimneys (Z = +3.50 to +13.10)
+            translate([led_d1[0], led_d1[1], 3.50])
+                cylinder(d = 4.20, h = z_top_in - 3.50);
+            translate([led_d6[0], led_d6[1], 3.50])
+                cylinder(d = 4.20, h = z_top_in - 3.50);
+            // Dual chimney block for D10 & D7
+            translate([led_d10[0] - 1.30, led_d10[1] - 1.50, 3.50])
+                cube([(led_d7[0] - led_d10[0]) + 2.60, 3.00, z_top_in - 3.50]);
+        }
+
+        // --- CUTOUTS IN TOP COVER ---
+        // A. M2.5 Screw Bores in the 3 Bosses (depth 9.5 mm from Z = 1.60 to 11.10)
+        for (pt = [hole_bl, hole_br, hole_c]) {
+            translate([pt[0], pt[1], z_split - 0.1])
+                cylinder(d = boss_bore_d, h = 9.60);
+        }
+
+        // B. J1 USB-C Opening (West Wall, Y = -60.70, Z = 1.60 to 5.25)
+        translate([out_x0 - 1.0, usbc_y_center - usbc_width/2, z_split - 0.1])
+            cube([wall_thickness + 2.5, usbc_width, usbc_z_top - z_split + 0.15]);
+        // External USB-C cable overmold recess (12.6 x 6.8 mm, 1.1 mm deep)
+        translate([out_x0 - 0.5, usbc_y_center - 6.30, z_split - 0.1])
+            cube([1.10 + 0.5, 12.60, 6.50 - z_split + 0.1]);
+
+        // C. J10 DC Barrel Jack U-Cutout (West Wall, Y = -85.65 to -76.05, Z = 1.60 to 12.60)
+        translate([out_x0 - 1.0, dc_jack_y_min, z_split - 0.1])
+            cube([wall_thickness + 3.0, dc_jack_y_max - dc_jack_y_min, dc_jack_z_top - z_split + 0.1]);
+
+        // D. J4 4-Pin Vertical LIN Header Notch (East Edge + Roof Window)
+        // Opens East wall (for overhanging friction lock latch) and Top roof above J4
+        translate([lin_hdr_x_min, lin_hdr_y_min, z_split - 0.1])
+            cube([out_x1 - lin_hdr_x_min + 1.0, lin_hdr_y_max - lin_hdr_y_min, z_top_ext - z_split + 1.0]);
+
+        // E. 4x Status LED Viewing Holes (through roof Z = 3.40 to 15.20)
+        translate([led_d1[0], led_d1[1], 3.40])
+            cylinder(d = 2.00, h = z_top_ext - 3.00);
+        translate([led_d6[0], led_d6[1], 3.40])
+            cylinder(d = 2.00, h = z_top_ext - 3.00);
+        // Separate 1.05 x 1.80 mm slots for D10 (LED2) and D7 (LED1) with 0.48 mm light-blocking septum
+        translate([led_d10[0] - 0.525, led_d10[1] - 0.90, 3.40])
+            cube([1.05, 1.80, z_top_ext - 3.00]);
+        translate([led_d7[0] - 0.525, led_d7[1] - 0.90, 3.40])
+            cube([1.05, 1.80, z_top_ext - 3.00]);
+    }
+}
+
+// ============================================================================
+// RENDER DISPATCH
+// ============================================================================
+cx = (out_x0 + out_x1) / 2;
+cy = (out_y0 + out_y1) / 2;
+
+if (part == "bottom") {
+    translate([-cx, -cy, -z_bot_ext])
+        bottom_tray_complete();
+} else if (part == "top") {
+    // Flipped 180 deg around Y so the flat solid roof sits on Z=0 print bed (support-free!)
+    translate([0, -cy, z_top_ext])
+        rotate([0, 180, 0])
+            translate([-cx, 0, 0])
+                top_cover_complete();
+} else if (part == "print_plate") {
+    // Both parts laid out side-by-side on Z=0 build plate
+    translate([-24, -cy, -z_bot_ext])
+        translate([-cx, 0, 0])
+            bottom_tray_complete();
+    translate([24, -cy, z_top_ext])
+        rotate([0, 180, 0])
+            translate([-cx, 0, 0])
+                top_cover_complete();
+} else if (part == "assembly") {
+    color("#2b303a") bottom_tray_complete();
+    color("#3d5a80", 0.85) top_cover_complete();
+}

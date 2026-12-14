@@ -525,7 +525,7 @@
       "plot": "fabrication/v1_2/",
       "pos_files": "fabrication/v1_2/",
       "specctra_dsn": "",
-      "step": "",
+      "step": "MCM-LIN.step",
       "svg": "",
       "vrml": ""
     },
