@@ -44,6 +44,10 @@ STANDOFF_H = 3.00     # Clears -2.305 mm bottom THT leads by 0.695 mm
 TOP_CAVITY_H = 11.50  # Z=1.60 to 13.10 mm (clears Z=12.295 mm DC barrel jack)
 CORNER_R = 3.20
 INNER_R = 1.20
+LIP_HEIGHT = 1.20
+LIP_WIDTH = 0.85
+LIP_XY_CLEARANCE = 0.25   # 0.25 mm radial / per-side clearance (0.50 mm total XY fit for Ultimaker S3 FDM)
+LIP_Z_CLEARANCE = 0.25    # 0.25 mm vertical clearance above interlocking lip (Z=2.80 vs Z=3.05)
 
 IN_X0 = PCB_X0 - XY_CLEARANCE       # 59.65
 IN_X1 = PCB_X1 + XY_CLEARANCE       # 95.35
@@ -199,7 +203,7 @@ def eval_bottom_tray_sdf(X, Y, z_mid):
 
     else:
         # Interlocking male alignment lip: Z in [1.60, 2.80]
-        lip_outer = rounded_rect_sdf(X, Y, IN_X0 - 0.90, IN_Y0 - 0.90, IN_X1 + 0.90, IN_Y1 + 0.90, INNER_R + 0.90)
+        lip_outer = rounded_rect_sdf(X, Y, IN_X0 - LIP_WIDTH, IN_Y0 - LIP_WIDTH, IN_X1 + LIP_WIDTH, IN_Y1 + LIP_WIDTH, INNER_R + LIP_WIDTH)
         lip = s_diff(lip_outer, inner_cav)
         cut_usbc = box_sdf(X, Y, OUT_X0 - 1.0, -67.70, IN_X0 + 2.0, -53.70)
         cut_dc   = box_sdf(X, Y, OUT_X0 - 1.0, -86.65, IN_X0 + 2.0, -75.05)
@@ -211,26 +215,47 @@ def eval_top_cover_sdf(X, Y, z_mid, text_sdf=None):
     """Return 2D signed distance (<0 inside solid) for Top Cover at height z_mid."""
     outer = rounded_rect_sdf(X, Y, OUT_X0, OUT_Y0, OUT_X1, OUT_Y1, CORNER_R)
     inner_cav = rounded_rect_sdf(X, Y, IN_X0, IN_Y0, IN_X1, IN_Y1, INNER_R)
+    lip_rec_step = LIP_WIDTH + LIP_XY_CLEARANCE  # 0.85 + 0.25 = 1.10 mm
+    z_lip_top = Z_SPLIT + LIP_HEIGHT + LIP_Z_CLEARANCE  # 1.60 + 1.20 + 0.25 = 3.05 mm
 
     if z_mid < Z_TOP_IN:
         shell = s_diff(outer, inner_cav)
-
-        if z_mid < Z_SPLIT + 1.35:
-            lip_rec = rounded_rect_sdf(X, Y, IN_X0 - 1.05, IN_Y0 - 1.05, IN_X1 + 1.05, IN_Y1 + 1.05, INNER_R + 1.05)
-            shell = s_diff(outer, lip_rec)
 
         boss_c  = circle_sdf(X, Y, HOLES[2][1], HOLES[2][2], 2.80)
         boss_bl = circle_sdf(X, Y, HOLES[0][1], HOLES[0][2], 2.55)
         boss_br = circle_sdf(X, Y, HOLES[1][1], HOLES[1][2], 2.55)
 
-        gusset_bl = box_sdf(X, Y, IN_X0 - 0.5, IN_Y0 - 0.5, 63.70, -86.00)
-        gusset_br = box_sdf(X, Y, 91.30, IN_Y0 - 0.5, IN_X1 + 0.5, -86.00)
+        # In the lower lip zone (Z < 3.05 mm), inset hold-down pillars 0.25 mm from inner cavity walls
+        # and North stop rib so they never interfere with the bottom tray lip or side ribs.
+        # Above Z = 3.05 mm, tie both corner gussets and hold-down pillars solidly into the outer walls.
+        if z_mid < z_lip_top:
+            hd_tl = box_sdf(X, Y, IN_X0 + LIP_XY_CLEARANCE, -46.50, 61.30, -44.90)
+            hd_ml = box_sdf(X, Y, IN_X0 + LIP_XY_CLEARANCE, -67.40, 61.20, -65.60)
+            hd_mr = box_sdf(X, Y, 93.70, -66.30, IN_X1 - LIP_XY_CLEARANCE, -64.20)
+            solid = s_union(shell, boss_c, boss_bl, boss_br, hd_tl, hd_ml, hd_mr)
 
-        hd_tl = box_sdf(X, Y, IN_X0 - 0.5, -46.40, 61.30, -44.65)
-        hd_ml = box_sdf(X, Y, IN_X0 - 0.5, -67.40, 61.20, -65.60)
-        hd_mr = box_sdf(X, Y, 93.70, -66.30, IN_X1 + 0.5, -64.20)
-
-        solid = s_union(shell, boss_c, boss_bl, boss_br, gusset_bl, gusset_br, hd_tl, hd_ml, hd_mr)
+            # Subtract the female lip recess + 0.25 mm inner clearance ring AFTER unioning pillars/bosses
+            lip_rec_outer = rounded_rect_sdf(
+                X, Y,
+                IN_X0 - lip_rec_step, IN_Y0 - lip_rec_step,
+                IN_X1 + lip_rec_step, IN_Y1 + lip_rec_step,
+                INNER_R + lip_rec_step,
+            )
+            lip_rec_inner = rounded_rect_sdf(
+                X, Y,
+                IN_X0 + LIP_XY_CLEARANCE, IN_Y0 + LIP_XY_CLEARANCE,
+                IN_X1 - LIP_XY_CLEARANCE, IN_Y1 - LIP_XY_CLEARANCE,
+                max(0.2, INNER_R - LIP_XY_CLEARANCE),
+            )
+            lip_channel = s_diff(lip_rec_outer, lip_rec_inner)
+            solid = s_diff(solid, lip_channel)
+        else:
+            gusset_bl = box_sdf(X, Y, IN_X0 - 0.5, IN_Y0 - 0.5, 63.70, -86.00)
+            gusset_br = box_sdf(X, Y, 91.30, IN_Y0 - 0.5, IN_X1 + 0.5, -86.00)
+            hd_tl = box_sdf(X, Y, IN_X0 - 0.5, -46.50, 61.30, -44.90)
+            hd_ml = box_sdf(X, Y, IN_X0 - 0.5, -67.40, 61.20, -65.60)
+            hd_mr = box_sdf(X, Y, 93.70, -66.30, IN_X1 + 0.5, -64.20)
+            solid = s_union(shell, boss_c, boss_bl, boss_br, gusset_bl, gusset_br, hd_tl, hd_ml, hd_mr)
 
         if z_mid >= 3.50:
             chim_d1 = circle_sdf(X, Y, LED_D1[0], LED_D1[1], 2.10)
@@ -514,7 +539,7 @@ def verify_clearance_against_pcb(pcb_stl_path):
     verts = np.unique(np.round(np.array(verts), 4), axis=0)
 
     bot_breaks = [-5.00, -3.00, 0.00, 1.20, 1.60, 2.80]
-    top_breaks = [1.60, 2.95, 3.50, 5.25, 6.50, 11.10, 12.60, 13.10, 14.70, 15.10]
+    top_breaks = [1.60, 3.05, 3.50, 5.25, 6.50, 11.10, 12.60, 13.10, 14.70, 15.10]
 
     comp_verts = verts[(verts[:, 2] > 1.61) | (verts[:, 2] < -0.05)]
     vx, vy, vz = comp_verts[:, 0], comp_verts[:, 1], comp_verts[:, 2]
@@ -744,7 +769,7 @@ def main():
 
     print("Building Top Cover 3D mesh (solid top, no ventilation slots)...")
     text_sdf = build_top_text_sdf(X, Y)
-    top_breaks = [1.60, 2.95, 3.50, 5.25, 6.50, 11.10, 12.60, 13.10, 14.70, 15.10]
+    top_breaks = [1.60, 3.05, 3.50, 5.25, 6.50, 11.10, 12.60, 13.10, 14.70, 15.10]
     tris_top = generate_solid_stl_tris(xs, ys, top_breaks, eval_top_cover_sdf, text_sdf=text_sdf)
 
     tris_top_print = tris_top.copy()

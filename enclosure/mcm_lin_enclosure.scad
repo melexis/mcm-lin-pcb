@@ -58,7 +58,9 @@ standoff_height = 3.00;   // Clears -2.31 mm THT pins by 0.69 mm
 internal_top_height = 11.50; // Z=1.60 to Z=13.10 mm (clears 12.30 mm DC jack)
 corner_radius = 3.20;
 lip_height = 1.20;
-lip_clearance = 0.15;
+lip_width = 0.85;
+lip_clearance = 0.25; // 0.25 mm per side (0.50 mm total XY clearance for Ultimaker S3 FDM fit)
+lip_z_clearance = 0.25;
 
 // Derived Enclosure Bounds in KiCad Frame
 in_x0 = pcb_x0 - pcb_xy_clearance;                 // 59.65
@@ -103,7 +105,7 @@ module bottom_tray() {
             translate([0, 0, z_split])
                 linear_extrude(height = lip_height)
                     difference() {
-                        rounded_rect_2d(in_x0 - 0.9, in_y0 - 0.9, in_x1 + 0.9, in_y1 + 0.9, max(0.5, corner_radius - wall_thickness + 0.9));
+                        rounded_rect_2d(in_x0 - lip_width, in_y0 - lip_width, in_x1 + lip_width, in_y1 + lip_width, max(0.5, corner_radius - wall_thickness + lip_width));
                         rounded_rect_2d(in_x0, in_y0, in_x1, in_y1, max(0.2, corner_radius - wall_thickness));
                         // Clearances at West/East connector zones
                         translate([out_x0 - 1, usbc_y_center - 7, 0]) square([10, 14]);
@@ -182,6 +184,8 @@ module bottom_tray_complete() {
 // ============================================================================
 module top_cover_complete() {
     boss_bore_d = (fastener_mode == "heat_insert") ? 3.50 : 2.25;
+    lip_rec_step = lip_width + lip_clearance; // 0.85 + 0.25 = 1.10 mm
+    in_r = max(0.2, corner_radius - wall_thickness);
 
     difference() {
         union() {
@@ -194,18 +198,7 @@ module top_cover_complete() {
                 // Main interior cavity (Z = +1.60 to +13.10)
                 translate([0, 0, z_split - 0.1])
                     linear_extrude(height = internal_top_height + 0.1)
-                        rounded_rect_2d(in_x0, in_y0, in_x1, in_y1, max(0.2, corner_radius - wall_thickness));
-
-                // Female interlocking lip recess (Z = +1.60 to +2.95)
-                translate([0, 0, z_split - 0.05])
-                    linear_extrude(height = lip_height + 0.20)
-                        rounded_rect_2d(
-                            in_x0 - 0.9 - lip_clearance,
-                            in_y0 - 0.9 - lip_clearance,
-                            in_x1 + 0.9 + lip_clearance,
-                            in_y1 + 0.9 + lip_clearance,
-                            max(0.5, corner_radius - wall_thickness + 0.9 + lip_clearance)
-                        );
+                        rounded_rect_2d(in_x0, in_y0, in_x1, in_y1, in_r);
             }
 
             // 2. 3x Top M2.5 Screw Bosses (Z = +1.60 to +13.10) clamping PCB
@@ -217,22 +210,32 @@ module top_cover_complete() {
                 translate([pt[0], pt[1], z_split])
                     cylinder(d = 5.10, h = internal_top_height);
             }
-            // Corner gussets to South/Side walls (kept south of Y = -85.85 to clear J10 & J4)
-            translate([in_x0, in_y0, z_split])
-                cube([hole_bl[0] - in_x0 + 1.2, (-86.00) - in_y0, internal_top_height]);
-            translate([hole_br[0] - 1.2, in_y0, z_split])
-                cube([in_x1 - (hole_br[0] - 1.2), (-86.00) - in_y0, internal_top_height]);
+            // Corner gussets to South/Side walls (start above lip_height + lip_z_clearance so they never collide with bottom lip)
+            translate([in_x0, in_y0, z_split + lip_height + lip_z_clearance])
+                cube([hole_bl[0] - in_x0 + 1.2, (-86.00) - in_y0, internal_top_height - (lip_height + lip_z_clearance)]);
+            translate([hole_br[0] - 1.2, in_y0, z_split + lip_height + lip_z_clearance])
+                cube([in_x1 - (hole_br[0] - 1.2), (-86.00) - in_y0, internal_top_height - (lip_height + lip_z_clearance)]);
 
             // 3. Anti-Flex Top Hold-Down Pillars pressing on clear PCB edge zones (Z = +1.60 to +13.10)
-            // Top-Left corner hold-down (X = 59.65..61.30, Y = -46.40..-44.65)
-            translate([in_x0, -46.40, z_split])
-                cube([61.30 - in_x0, (-44.65) - (-46.40), internal_top_height]);
-            // Mid-Left hold-down between USB-C and DC Jack (X = 59.65..61.20, Y = -67.40..-65.60)
-            translate([in_x0, -67.40, z_split])
-                cube([61.20 - in_x0, (-65.60) - (-67.40), internal_top_height]);
-            // Mid-Right hold-down at FID4 clear zone (X = 93.70..95.35, Y = -66.30..-64.20)
+            // Inset 0.25 mm from inner cavity walls & North stop rib so they freely clear the bottom tray walls and lip
+            // Top-Left corner hold-down (X = 59.90..61.30, Y = -46.50..-44.90)
+            translate([in_x0 + lip_clearance, -46.50, z_split])
+                cube([61.30 - (in_x0 + lip_clearance), (-44.90) - (-46.50), internal_top_height]);
+            // Tie Top-Left hold-down to West wall above lip zone (Z = +3.05 to +13.10)
+            translate([in_x0, -46.50, z_split + lip_height + lip_z_clearance])
+                cube([61.30 - in_x0, (-44.90) - (-46.50), internal_top_height - (lip_height + lip_z_clearance)]);
+
+            // Mid-Left hold-down between USB-C and DC Jack (X = 59.90..61.20, Y = -67.40..-65.60)
+            translate([in_x0 + lip_clearance, -67.40, z_split])
+                cube([61.20 - (in_x0 + lip_clearance), (-65.60) - (-67.40), internal_top_height]);
+            translate([in_x0, -67.40, z_split + lip_height + lip_z_clearance])
+                cube([61.20 - in_x0, (-65.60) - (-67.40), internal_top_height - (lip_height + lip_z_clearance)]);
+
+            // Mid-Right hold-down at FID4 clear zone (X = 93.70..95.10, Y = -66.30..-64.20)
             translate([93.70, -66.30, z_split])
-                cube([in_x1 - 93.70, (-64.20) - (-66.30), internal_top_height]);
+                cube([(in_x1 - lip_clearance) - 93.70, (-64.20) - (-66.30), internal_top_height]);
+            translate([93.70, -66.30, z_split + lip_height + lip_z_clearance])
+                cube([in_x1 - 93.70, (-64.20) - (-66.30), internal_top_height - (lip_height + lip_z_clearance)]);
 
             // 4. Downward LED Light-Baffle Chimneys (Z = +3.50 to +13.10)
             translate([led_d1[0], led_d1[1], 3.50])
@@ -245,6 +248,26 @@ module top_cover_complete() {
         }
 
         // --- CUTOUTS IN TOP COVER ---
+        // 0. Female interlocking lip recess (Z = +1.60 to +3.05) + 0.25 mm inner wall clearance band
+        // Subtracted AFTER internal pillars/gussets so nothing can block the bottom tray lip or side ribs!
+        translate([0, 0, z_split - 0.05])
+            linear_extrude(height = lip_height + lip_z_clearance + 0.05)
+                difference() {
+                    rounded_rect_2d(
+                        in_x0 - lip_rec_step,
+                        in_y0 - lip_rec_step,
+                        in_x1 + lip_rec_step,
+                        in_y1 + lip_rec_step,
+                        in_r + lip_rec_step
+                    );
+                    rounded_rect_2d(
+                        in_x0 + lip_clearance,
+                        in_y0 + lip_clearance,
+                        in_x1 - lip_clearance,
+                        in_y1 - lip_clearance,
+                        max(0.2, in_r - lip_clearance)
+                    );
+                }
         // A. M2.5 Screw Bores in the 3 Bosses (depth 9.5 mm from Z = 1.60 to 11.10)
         for (pt = [hole_bl, hole_br, hole_c]) {
             translate([pt[0], pt[1], z_split - 0.1])
