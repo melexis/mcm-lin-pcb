@@ -38,16 +38,28 @@ LED_D6  = (93.125, -73.700)  # VOUT (Green)
 XY_CLEARANCE = 0.35
 NORTH_EXT = 6.65      # Clears 5.832 mm ESP32 antenna overhang by 0.82 mm
 WALL = 2.00
-FLOOR = 2.00
+FLOOR = 2.80          # 2.80 mm base floor for recessed M2.5 screw heads
 ROOF = 2.00
 STANDOFF_H = 3.00     # Clears -2.305 mm bottom THT leads by 0.695 mm
 TOP_CAVITY_H = 11.50  # Z=1.60 to 13.10 mm (clears Z=12.295 mm DC barrel jack)
 CORNER_R = 3.20
 INNER_R = 1.20
+TOP_EDGE_FILLET = 1.60    # Rounded top perimeter fillet radius on Top Cover
+SCREW_CBORE_R = 2.70      # Ø5.40 mm counterbore for M2.5 socket/pan/countersunk screw heads
+SCREW_CBORE_DEPTH = 2.60  # 2.60 mm counterbore depth + 1.30 mm 45-deg print-friendly cone (3.90 mm total recess)
+SCREW_THRU_R = 1.40       # Ø2.80 mm M2.5 clearance hole
 LIP_HEIGHT = 1.20
 LIP_WIDTH = 0.85
 LIP_XY_CLEARANCE = 0.25   # 0.25 mm radial / per-side clearance (0.50 mm total XY fit for Ultimaker S3 FDM)
 LIP_Z_CLEARANCE = 0.25    # 0.25 mm vertical clearance above interlocking lip (Z=2.80 vs Z=3.05)
+
+# Expanded J4 LIN connector cutout & East latch finger-access zone
+LIN_X_MIN = 87.80         # Expanded West to 87.80 mm (1.50 mm clearance from J4 body at 89.30 mm)
+LIN_Y_MIN = -86.20        # Expanded South to -86.20 mm
+LIN_Y_MAX = -74.50        # Expanded North to -74.50 mm
+LIN_FINGER_Y0 = -87.20    # Wide East-wall finger recess South bound (13.20 mm wide)
+LIN_FINGER_Y1 = -74.00    # Wide East-wall finger recess North bound
+LIN_FINGER_Z0 = 5.00      # Finger access recess starts 3.40 mm above PCB split
 
 IN_X0 = PCB_X0 - XY_CLEARANCE       # 59.65
 IN_X1 = PCB_X1 + XY_CLEARANCE       # 95.35
@@ -59,11 +71,11 @@ OUT_X1 = IN_X1 + WALL               # 97.35 (39.70 mm total width)
 OUT_Y0 = IN_Y0 - WALL               # -93.35
 OUT_Y1 = IN_Y1 + WALL               # -36.35 (57.00 mm total length)
 
-Z_BOT_EXT = PCB_Z_BOT - STANDOFF_H - FLOOR  # -5.00
+Z_BOT_EXT = PCB_Z_BOT - STANDOFF_H - FLOOR  # -5.80
 Z_BOT_FLOOR = PCB_Z_BOT - STANDOFF_H        # -3.00
 Z_SPLIT = PCB_Z_TOP                         # +1.60
 Z_TOP_IN = PCB_Z_TOP + TOP_CAVITY_H         # +13.10
-Z_TOP_EXT = Z_TOP_IN + ROOF                 # +15.10 (20.10 mm total height)
+Z_TOP_EXT = Z_TOP_IN + ROOF                 # +15.10 (20.90 mm total height)
 
 
 def rounded_rect_sdf(x, y, x0, y0, x1, y1, r):
@@ -135,8 +147,8 @@ def build_top_text_sdf(X, Y):
     px, py = mm_to_px(63.0, -80.85)
     draw.text((px, py), "DC IN", fill=255, font=font_md, anchor="lm", stroke_width=1, stroke_fill=255)
 
-    # Right J4 LIN connector label
-    px, py = mm_to_px(87.0, -80.3)
+    # Right J4 LIN connector label (shifted slightly West of expanded LIN cutout)
+    px, py = mm_to_px(84.8, -80.3)
     draw.text((px, py), "LIN", fill=255, font=font_md, anchor="rm", stroke_width=1, stroke_fill=255)
 
     mask = np.array(img) > 128
@@ -153,6 +165,31 @@ def build_top_text_sdf(X, Y):
 # ============================================================================
 # 2. 2D SDF EVALUATORS FOR EACH Z-SLAB
 # ============================================================================
+def screw_hole_radius_at_z(z_mid):
+    """
+    Return the hole radius at height z_mid for the 3 M2.5 mounting holes:
+      - Z in [-5.80, -3.20]: Ø5.40 mm (r = 2.70 mm) recessed counterbore for M2.5 screw heads
+      - Z in [-3.20, -1.90]: 45-degree conical taper from r = 2.70 mm down to r = 1.40 mm (100% support-free FDM printing)
+      - Z > -1.90: Ø2.80 mm (r = 1.40 mm) M2.5 screw shank clearance hole
+    """
+    z_cbore_top = Z_BOT_EXT + SCREW_CBORE_DEPTH      # -5.80 + 2.60 = -3.20
+    taper_h = SCREW_CBORE_R - SCREW_THRU_R           # 2.70 - 1.40 = 1.30
+    z_taper_top = z_cbore_top + taper_h              # -3.20 + 1.30 = -1.90
+    if z_mid < z_cbore_top:
+        return SCREW_CBORE_R
+    elif z_mid < z_taper_top:
+        t = (z_mid - z_cbore_top) / taper_h
+        return SCREW_CBORE_R * (1.0 - t) + SCREW_THRU_R * t
+    else:
+        return SCREW_THRU_R
+
+
+def standoff_pillar_radius_at_z(z_mid):
+    """Taper standoff outer diameter from Ø6.80 mm (r=3.40) at floor to Ø5.80 mm (r=2.90) at PCB bottom."""
+    t = np.clip((z_mid - Z_BOT_FLOOR) / STANDOFF_H, 0.0, 1.0)
+    return 3.40 * (1.0 - t) + 2.90 * t
+
+
 def eval_bottom_tray_sdf(X, Y, z_mid):
     """Return 2D signed distance (<0 inside solid) for Bottom Tray at height z_mid."""
     outer = rounded_rect_sdf(X, Y, OUT_X0, OUT_Y0, OUT_X1, OUT_Y1, CORNER_R)
@@ -162,19 +199,22 @@ def eval_bottom_tray_sdf(X, Y, z_mid):
     rib_nl = box_sdf(X, Y, IN_X0 - 0.5, PCB_Y1 + XY_CLEARANCE, 72.40, PCB_Y1 + XY_CLEARANCE + 1.60)
     rib_nr = box_sdf(X, Y, 91.40, PCB_Y1 + XY_CLEARANCE, IN_X1 + 0.5, PCB_Y1 + XY_CLEARANCE + 1.60)
 
+    r_hole = screw_hole_radius_at_z(z_mid)
+
     if z_mid < Z_BOT_FLOOR:
-        # Floor slab: Z in [-5.00, -3.00] — solid base with Ø2.80 mm M2.5 through-holes (no floating counterbores)
+        # Floor slab: Z in [-5.80, -3.00] — solid base with recessed M2.5 counterbores + 45-deg self-supporting taper
         base = outer
         for _, hx, hy in HOLES:
-            base = s_diff(base, circle_sdf(X, Y, hx, hy, 1.40))
+            base = s_diff(base, circle_sdf(X, Y, hx, hy, r_hole))
         return base
 
     elif z_mid < PCB_Z_BOT:
         # Standoff & support ledge region: Z in [-3.00, 0.00]
         shell = s_diff(outer, inner_cav)
 
-        # 3x M2.5 Standoff Pillars (Ø5.60 mm) anchored directly to the base floor
-        pillars = s_union(*[circle_sdf(X, Y, hx, hy, 2.80) for _, hx, hy in HOLES])
+        # 3x M2.5 Standoff Pillars (Ø6.80 -> Ø5.80 mm) surrounding the recessed counterbore taper
+        r_pil = standoff_pillar_radius_at_z(z_mid)
+        pillars = s_union(*[circle_sdf(X, Y, hx, hy, r_pil) for _, hx, hy in HOLES])
 
         # Corner gussets tying BL and BR standoffs to South/Side walls
         gusset_bl = box_sdf(X, Y, IN_X0 - 0.5, IN_Y0 - 0.5, 64.00, -87.00)
@@ -189,7 +229,7 @@ def eval_bottom_tray_sdf(X, Y, z_mid):
         solid = s_union(shell, pillars, gusset_bl, gusset_br, ledge_tl, ledge_tn, ledge_ml, ledge_tr, rib_nl, rib_nr)
 
         for _, hx, hy in HOLES:
-            solid = s_diff(solid, circle_sdf(X, Y, hx, hy, 1.40))
+            solid = s_diff(solid, circle_sdf(X, Y, hx, hy, r_hole))
         return solid
 
     elif z_mid < Z_SPLIT:
@@ -207,16 +247,41 @@ def eval_bottom_tray_sdf(X, Y, z_mid):
         lip = s_diff(lip_outer, inner_cav)
         cut_usbc = box_sdf(X, Y, OUT_X0 - 1.0, -67.70, IN_X0 + 2.0, -53.70)
         cut_dc   = box_sdf(X, Y, OUT_X0 - 1.0, -86.65, IN_X0 + 2.0, -75.05)
-        cut_lin  = box_sdf(X, Y, 88.50, -86.70, OUT_X1 + 1.0, -73.90)
+        cut_lin  = box_sdf(X, Y, LIN_X_MIN - 0.50, LIN_FINGER_Y0 - 0.50, OUT_X1 + 1.0, LIN_FINGER_Y1 + 0.50)
         return s_diff(lip, cut_usbc, cut_dc, cut_lin)
+
+
+def top_cover_outer_sdf_at_z(X, Y, z_mid):
+    """Apply a smooth quarter-circle fillet (radius TOP_EDGE_FILLET) along the top exterior perimeter."""
+    z_fillet_start = Z_TOP_EXT - TOP_EDGE_FILLET
+    if z_mid <= z_fillet_start:
+        inset = 0.0
+    else:
+        dz = np.clip(z_mid - z_fillet_start, 0.0, TOP_EDGE_FILLET)
+        inset = TOP_EDGE_FILLET - np.sqrt(np.maximum(0.0, TOP_EDGE_FILLET**2 - dz**2))
+    return rounded_rect_sdf(
+        X, Y,
+        OUT_X0 + inset, OUT_Y0 + inset,
+        OUT_X1 - inset, OUT_Y1 - inset,
+         max(0.4, CORNER_R - inset),
+    )
 
 
 def eval_top_cover_sdf(X, Y, z_mid, text_sdf=None):
     """Return 2D signed distance (<0 inside solid) for Top Cover at height z_mid."""
-    outer = rounded_rect_sdf(X, Y, OUT_X0, OUT_Y0, OUT_X1, OUT_Y1, CORNER_R)
+    outer = top_cover_outer_sdf_at_z(X, Y, z_mid)
     inner_cav = rounded_rect_sdf(X, Y, IN_X0, IN_Y0, IN_X1, IN_Y1, INNER_R)
     lip_rec_step = LIP_WIDTH + LIP_XY_CLEARANCE  # 0.85 + 0.25 = 1.10 mm
     z_lip_top = Z_SPLIT + LIP_HEIGHT + LIP_Z_CLEARANCE  # 1.60 + 1.20 + 0.25 = 3.05 mm
+
+    # Expanded J4 LIN cutout + East latch finger-pinch recess + upper West plug-grip relief
+    lin_notch = box_sdf(X, Y, LIN_X_MIN, LIN_Y_MIN, OUT_X1 + 1.0, LIN_Y_MAX)
+    if z_mid >= LIN_FINGER_Z0:
+        lin_finger_east = box_sdf(X, Y, 91.20, LIN_FINGER_Y0, OUT_X1 + 1.0, LIN_FINGER_Y1)
+        lin_notch = s_union(lin_notch, lin_finger_east)
+    if z_mid >= 8.00:
+        lin_grip_west = box_sdf(X, Y, 85.80, LIN_Y_MIN, OUT_X1 + 1.0, LIN_Y_MAX)
+        lin_notch = s_union(lin_notch, lin_grip_west)
 
     if z_mid < Z_TOP_IN:
         shell = s_diff(outer, inner_cav)
@@ -278,7 +343,6 @@ def eval_top_cover_sdf(X, Y, z_mid, text_sdf=None):
             dc_hole = box_sdf(X, Y, OUT_X0 - 1.0, -85.65, IN_X0 + 1.5, -76.05)
             solid = s_diff(solid, dc_hole)
 
-        lin_notch = box_sdf(X, Y, 88.80, -85.70, OUT_X1 + 1.0, -74.90)
         solid = s_diff(solid, lin_notch)
 
         if z_mid >= 3.50:
@@ -292,8 +356,7 @@ def eval_top_cover_sdf(X, Y, z_mid, text_sdf=None):
         return solid
 
     else:
-        # Solid Roof Slab: Z in [13.10, 15.10] (No ventilation slots)
-        lin_notch = box_sdf(X, Y, 88.80, -85.70, OUT_X1 + 1.0, -74.90)
+        # Solid Roof Slab with rounded perimeter edge: Z in [13.10, 15.10]
         solid = s_diff(
             outer,
             lin_notch,
@@ -538,8 +601,15 @@ def verify_clearance_against_pcb(pcb_stl_path):
         verts = [tuple(map(float, line.split()[1:4])) for line in f if line.strip().startswith("vertex ")]
     verts = np.unique(np.round(np.array(verts), 4), axis=0)
 
-    bot_breaks = [-5.00, -3.00, 0.00, 1.20, 1.60, 2.80]
-    top_breaks = [1.60, 3.05, 3.50, 5.25, 6.50, 11.10, 12.60, 13.10, 14.70, 15.10]
+    bot_breaks = [
+        -5.80,
+        -3.20, -3.00, -2.80, -2.60, -2.40, -2.20, -2.05, -1.90,
+        0.00, 1.20, 1.60, 2.80,
+    ]
+    top_breaks = [
+        1.60, 3.05, 3.50, 5.00, 5.25, 6.50, 8.00, 11.10, 12.60, 13.10,
+        13.50, 13.70, 13.90, 14.10, 14.30, 14.50, 14.70, 14.90, 15.10,
+    ]
 
     comp_verts = verts[(verts[:, 2] > 1.61) | (verts[:, 2] < -0.05)]
     vx, vy, vz = comp_verts[:, 0], comp_verts[:, 1], comp_verts[:, 2]
@@ -695,20 +765,21 @@ def render_preview_sheet(out_png, tris_bot, tris_top, X, Y, text_sdf):
 
     # --- PANEL 4: Vertical Z-Stackup & Side Elevation Cross-Section ---
     ax4 = fig.add_subplot(2, 2, 4, facecolor="#1e293b")
-    # Draw Y-Z cross-section showing Bottom Tray (-5.0 to +1.6), PCB (0 to 1.6), Top Cover (1.6 to 15.1)
+    # Draw Y-Z cross-section showing Bottom Tray (-5.8 to +1.6), PCB (0 to 1.6), Top Cover (1.6 to 15.1)
     # Bottom tray floor & walls
-    ax4.add_patch(Rectangle((OUT_Y0, -5.0), OUT_Y1 - OUT_Y0, 2.0, facecolor="#475569", edgecolor="#94a3b8", lw=1.2, label="Bottom Tray (Z = -5.0 to +1.6 mm)"))
+    ax4.add_patch(Rectangle((OUT_Y0, -5.8), OUT_Y1 - OUT_Y0, 2.8, facecolor="#475569", edgecolor="#94a3b8", lw=1.2, label="Bottom Tray (Z = -5.8 to +1.6 mm, Recessed Screws)"))
     ax4.add_patch(Rectangle((OUT_Y0, -3.0), 2.0, 4.6, facecolor="#475569", edgecolor="#94a3b8", lw=1.2))
     ax4.add_patch(Rectangle((OUT_Y1 - 2.0, -3.0), 2.0, 4.6, facecolor="#475569", edgecolor="#94a3b8", lw=1.2))
-    # Standoffs (Z = -3.0 to 0.0)
+    # Standoffs (Z = -3.0 to 0.0) & Recessed Screw Counterbores (Z = -5.8 to -3.2 + 45° cone to -1.9)
     for _, _, hy in HOLES:
-        ax4.add_patch(Rectangle((hy - 2.8, -3.0), 5.6, 3.0, facecolor="#64748b", edgecolor="#cbd5e1", lw=1.0))
+        ax4.add_patch(Rectangle((hy - 3.1, -3.0), 6.2, 3.0, facecolor="#64748b", edgecolor="#cbd5e1", lw=1.0))
+        ax4.add_patch(Rectangle((hy - 2.7, -5.8), 5.4, 2.6, facecolor="#0f172a", edgecolor="#38bdf8", lw=1.0))
         ax4.add_patch(Rectangle((hy - 2.55, 1.6), 5.1, 11.5, facecolor="#0284c7", edgecolor="#bae6fd", lw=1.0, alpha=0.6))
         # M2.5 screw centerline
-        ax4.plot([hy, hy], [-5.0, 11.1], color="#38bdf8", ls="-.", lw=1.2)
+        ax4.plot([hy, hy], [-5.8, 11.1], color="#38bdf8", ls="-.", lw=1.2)
 
     # Top cover roof & walls
-    ax4.add_patch(Rectangle((OUT_Y0, 13.1), OUT_Y1 - OUT_Y0, 2.0, facecolor="#0369a1", edgecolor="#7dd3fc", lw=1.2, label="Top Cover (Z = +1.6 to +15.1 mm, Solid Roof)"))
+    ax4.add_patch(Rectangle((OUT_Y0, 13.1), OUT_Y1 - OUT_Y0, 2.0, facecolor="#0369a1", edgecolor="#7dd3fc", lw=1.2, label="Top Cover (Z = +1.6 to +15.1 mm, Rounded Top)"))
     ax4.add_patch(Rectangle((OUT_Y0, 1.6), 2.0, 11.5, facecolor="#0369a1", edgecolor="#7dd3fc", lw=1.2))
     ax4.add_patch(Rectangle((OUT_Y1 - 2.0, 1.6), 2.0, 11.5, facecolor="#0369a1", edgecolor="#7dd3fc", lw=1.2))
 
@@ -723,20 +794,20 @@ def render_preview_sheet(out_png, tris_bot, tris_top, X, Y, text_sdf):
     # U5 ESP32-S3 with overhanging antenna
     ax4.add_patch(Rectangle((-64.67, 1.6), 25.5, 3.1, facecolor="#94a3b8", edgecolor="#fff", alpha=0.8, label="U5 ESP32-S3 (Antenna overhangs PCB by 5.83 mm)"))
 
-    ax4.annotate("0.70 mm pin clearance", xy=(-81.0, -2.65), xytext=(-72.0, -4.3),
-                 color="#fda4af", fontsize=8.5, fontweight="bold",
-                 arrowprops=dict(arrowstyle="->", color="#fda4af", lw=1.0))
+    ax4.annotate("Ø5.4×2.6mm Recessed\nScrew Counterbore", xy=(-88.5, -4.5), xytext=(-78.0, -5.5),
+                 color="#38bdf8", fontsize=8.0, fontweight="bold",
+                 arrowprops=dict(arrowstyle="->", color="#38bdf8", lw=1.0))
     ax4.annotate("6.65 mm Antenna Bay\n(0.82 mm tip clearance)", xy=(-39.17, 3.2), xytext=(-54.0, 8.8),
                  color="#fde047", fontsize=8.5, fontweight="bold",
                  arrowprops=dict(arrowstyle="->", color="#fde047", lw=1.2))
 
     ax4.set_xlim(OUT_Y0 - 3, OUT_Y1 + 3)
-    ax4.set_ylim(-7.0, 17.5)
+    ax4.set_ylim(-7.2, 17.5)
     ax4.set_xlabel("Y [mm] (South / Connectors  --->  North / ESP32 Antenna)", color="#cbd5e1", fontsize=9.5)
-    ax4.set_ylabel("Z [mm] (Total Height = 20.10 mm)", color="#cbd5e1", fontsize=9.5)
+    ax4.set_ylabel("Z [mm] (Total Height = 20.90 mm)", color="#cbd5e1", fontsize=9.5)
     ax4.tick_params(colors="#94a3b8", labelsize=8)
     ax4.legend(loc="upper left", fontsize=7.5, facecolor="#0f172a", edgecolor="#475569", labelcolor="#f8fafc")
-    ax4.set_title("4. Side Elevation Z-Stackup & Component Clearances (20.10 mm Total Height)",
+    ax4.set_title("4. Side Elevation Z-Stackup & Component Clearances (20.90 mm Total Height)",
                   color="#e2e8f0", fontsize=11.5, fontweight="bold", pad=8)
     ax4.grid(True, color="#334155", alpha=0.4, ls=":")
 
@@ -753,7 +824,11 @@ def main():
     X, Y = np.meshgrid(xs, ys, indexing="xy")
 
     print("Building Bottom Tray 3D mesh...")
-    bot_breaks = [-5.00, -3.00, 0.00, 1.20, 1.60, 2.80]
+    bot_breaks = [
+        -5.80,
+        -3.20, -3.00, -2.80, -2.60, -2.40, -2.20, -2.05, -1.90,
+        0.00, 1.20, 1.60, 2.80,
+    ]
     tris_bot = generate_solid_stl_tris(xs, ys, bot_breaks, eval_bottom_tray_sdf)
 
     cx = 0.5 * (OUT_X0 + OUT_X1)
@@ -767,9 +842,12 @@ def main():
     write_binary_stl(bot_stl, tris_bot_print, "MCM-LIN v1.2 Bottom Tray")
     print(f"Saved {bot_stl} ({len(tris_bot_print)} triangles)")
 
-    print("Building Top Cover 3D mesh (solid top, no ventilation slots)...")
+    print("Building Top Cover 3D mesh (rounded top edge, expanded LIN cutout)...")
     text_sdf = build_top_text_sdf(X, Y)
-    top_breaks = [1.60, 3.05, 3.50, 5.25, 6.50, 11.10, 12.60, 13.10, 14.70, 15.10]
+    top_breaks = [
+        1.60, 3.05, 3.50, 5.00, 5.25, 6.50, 8.00, 11.10, 12.60, 13.10,
+        13.50, 13.70, 13.90, 14.10, 14.30, 14.50, 14.70, 14.90, 15.10,
+    ]
     tris_top = generate_solid_stl_tris(xs, ys, top_breaks, eval_top_cover_sdf, text_sdf=text_sdf)
 
     tris_top_print = tris_top.copy()

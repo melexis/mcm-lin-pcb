@@ -38,9 +38,12 @@ dc_jack_y_min = -85.65;
 dc_jack_y_max = -76.05; // 9.00 mm body + 0.30 mm clearance per side
 dc_jack_z_top = 12.60;  // 12.30 mm body + 0.30 mm clearance
 
-lin_hdr_x_min = 88.80;
-lin_hdr_y_min = -85.70;
-lin_hdr_y_max = -74.90;
+lin_hdr_x_min = 87.80;  // 1.50 mm clearance West of J4 body (89.30 mm)
+lin_hdr_y_min = -86.20; // Expanded 0.50 mm South for easy plug insertion/extraction
+lin_hdr_y_max = -74.50; // Expanded 0.40 mm North for easy plug insertion/extraction
+lin_latch_finger_y0 = -87.20; // East wall finger recess South bound (13.20 mm wide)
+lin_latch_finger_y1 = -74.00; // East wall finger recess North bound
+lin_latch_finger_z0 = 5.00;   // Finger access cutout starts 3.40 mm above PCB split
 
 // Status LEDs (0603 SMD, top at Z=2.70 mm)
 led_d1  = [65.573, -46.293]; // +3.3V (Red)
@@ -52,11 +55,14 @@ led_d6  = [93.125, -73.700]; // VOUT (Green)
 pcb_xy_clearance = 0.35;
 north_antenna_ext = 6.65; // Clears 5.83 mm ESP32 antenna overhang by 0.82 mm
 wall_thickness = 2.00;
-floor_thickness = 2.00;
+floor_thickness = 2.80;   // 2.80 mm base floor for recessed M2.5 screw heads
 roof_thickness = 2.00;
 standoff_height = 3.00;   // Clears -2.31 mm THT pins by 0.69 mm
 internal_top_height = 11.50; // Z=1.60 to Z=13.10 mm (clears 12.30 mm DC jack)
 corner_radius = 3.20;
+top_edge_fillet = 1.60;   // Rounded top perimeter edge radius on Top Cover
+screw_cbore_d = 5.40;     // Ø5.40 mm counterbore for M2.5 socket/pan/countersunk heads
+screw_cbore_depth = 2.60; // 2.60 mm counterbore depth + 1.30 mm 45-deg print-friendly cone (3.90 mm total recess)
 lip_height = 1.20;
 lip_width = 0.85;
 lip_clearance = 0.25; // 0.25 mm per side (0.50 mm total XY clearance for Ultimaker S3 FDM fit)
@@ -73,10 +79,10 @@ out_x1 = in_x1 + wall_thickness;                   // 97.35 (width = 39.70 mm)
 out_y0 = in_y0 - wall_thickness;                   // -93.35
 out_y1 = in_y1 + wall_thickness;                   // -36.35 (length = 57.00 mm)
 
-z_bot_ext = pcb_z_bot - standoff_height - floor_thickness; // -5.00
+z_bot_ext = pcb_z_bot - standoff_height - floor_thickness; // -5.80
 z_split   = pcb_z_top;                                     // +1.60
 z_top_in  = pcb_z_top + internal_top_height;               // +13.10
-z_top_ext = z_top_in + roof_thickness;                     // +15.10 (total H = 20.10 mm)
+z_top_ext = z_top_in + roof_thickness;                     // +15.10 (total H = 20.90 mm)
 
 $fn = 64;
 
@@ -90,13 +96,33 @@ module rounded_rect_2d(x0, y0, x1, y1, r) {
     }
 }
 
+// Helper: 3D Rounded Box with filleted top edge (radius r_top along top perimeter)
+module top_rounded_outer_shell(x0, y0, x1, y1, z0, z1, r_xy, r_top) {
+    hull() {
+        // Lower section up to z1 - r_top
+        translate([0, 0, z0])
+            linear_extrude(height = (z1 - r_top) - z0)
+                rounded_rect_2d(x0, y0, x1, y1, r_xy);
+        // Rounded top cap via vertical slices (quarter-circle profile)
+        steps = 8;
+        for (i = [1 : steps]) {
+            theta = (i / steps) * 90;
+            dz = r_top * sin(theta);
+            inset = r_top * (1 - cos(theta));
+            translate([0, 0, z1 - r_top + dz - 0.02])
+                linear_extrude(height = 0.02)
+                    rounded_rect_2d(x0 + inset, y0 + inset, x1 - inset, y1 - inset, max(0.2, r_xy - inset));
+        }
+    }
+}
+
 // ============================================================================
-// BOTTOM TRAY (Z = -5.00 to +1.60 mm + interlocking lip)
+// BOTTOM TRAY (Z = -5.80 to +1.60 mm + interlocking lip, Recessed M2.5 Screw Holes)
 // ============================================================================
 module bottom_tray() {
     difference() {
         union() {
-            // 1. Main outer shell from z_bot_ext (-5.00) to z_split (+1.60)
+            // 1. Main outer shell from z_bot_ext (-5.80) to z_split (+1.60)
             translate([0, 0, z_bot_ext])
                 linear_extrude(height = z_split - z_bot_ext)
                     rounded_rect_2d(out_x0, out_y0, out_x1, out_y1, corner_radius);
@@ -110,7 +136,7 @@ module bottom_tray() {
                         // Clearances at West/East connector zones
                         translate([out_x0 - 1, usbc_y_center - 7, 0]) square([10, 14]);
                         translate([out_x0 - 1, dc_jack_y_min - 1, 0]) square([10, dc_jack_y_max - dc_jack_y_min + 2]);
-                        translate([lin_hdr_x_min, lin_hdr_y_min - 1, 0]) square([12, lin_hdr_y_max - lin_hdr_y_min + 2]);
+                        translate([lin_hdr_x_min - 0.5, lin_latch_finger_y0 - 0.5, 0]) square([12, lin_latch_finger_y1 - lin_latch_finger_y0 + 1]);
                     }
         }
 
@@ -127,10 +153,10 @@ module bottom_tray() {
     // 3. Add Standoffs, Anti-Flex Corner Ledges, and PCB Cradle Walls inside cavity
     difference() {
         union() {
-            // 3x M2.5 Standoff Pillars (Z = -3.00 to 0.00)
+            // 3x M2.5 Standoff Pillars (Z = -3.00 to 0.00, Ø6.80 mm base to surround recessed screw counterbore)
             for (pt = [hole_bl, hole_br, hole_c]) {
                 translate([pt[0], pt[1], pcb_z_bot - standoff_height])
-                    cylinder(d = 5.60, h = standoff_height);
+                    cylinder(d1 = 6.80, d2 = 5.80, h = standoff_height);
             }
 
             // Corner gussets tying BL and BR standoffs to walls (Z = -3.00 to 0.00)
@@ -169,18 +195,25 @@ module bottom_tray() {
 }
 
 module bottom_tray_complete() {
+    cbore_taper_h = (screw_cbore_d - 2.80) / 2; // 1.30 mm 45-deg self-supporting cone for FDM printing
     difference() {
         bottom_tray();
         for (pt = [hole_bl, hole_br, hole_c]) {
-            // Through hole Ø2.80 mm all the way through the base floor (no floating counterbore overhang)
+            // 1. Through hole Ø2.80 mm all the way through the base floor and standoff
             translate([pt[0], pt[1], z_bot_ext - 0.1])
                 cylinder(d = 2.80, h = standoff_height + floor_thickness + 1.0);
+            // 2. Recessed counterbore (Ø5.40 mm x 2.60 mm deep from bottom exterior) so screw heads sit completely flush/sunk
+            translate([pt[0], pt[1], z_bot_ext - 0.1])
+                cylinder(d = screw_cbore_d, h = screw_cbore_depth + 0.1);
+            // 3. 45-degree conical transition above counterbore (Z = -3.20 to -1.90) — prints cleanly without supports and fits countersunk/pan/socket screws
+            translate([pt[0], pt[1], z_bot_ext + screw_cbore_depth - 0.01])
+                cylinder(d1 = screw_cbore_d, d2 = 2.80, h = cbore_taper_h + 0.02);
         }
     }
 }
 
 // ============================================================================
-// TOP COVER (Z = +1.60 to +15.10 mm, Solid Top, No Ventilation Slots)
+// TOP COVER (Z = +1.60 to +15.10 mm, Rounded Top Perimeter, Expanded LIN Access)
 // ============================================================================
 module top_cover_complete() {
     boss_bore_d = (fastener_mode == "heat_insert") ? 3.50 : 2.25;
@@ -189,11 +222,9 @@ module top_cover_complete() {
 
     difference() {
         union() {
-            // 1. Main outer shell from z_split (+1.60) to z_top_ext (+15.10)
+            // 1. Main outer shell from z_split (+1.60) to z_top_ext (+15.10) with rounded top perimeter
             difference() {
-                translate([0, 0, z_split])
-                    linear_extrude(height = z_top_ext - z_split)
-                        rounded_rect_2d(out_x0, out_y0, out_x1, out_y1, corner_radius);
+                top_rounded_outer_shell(out_x0, out_y0, out_x1, out_y1, z_split, z_top_ext, corner_radius, top_edge_fillet);
 
                 // Main interior cavity (Z = +1.60 to +13.10)
                 translate([0, 0, z_split - 0.1])
@@ -285,10 +316,16 @@ module top_cover_complete() {
         translate([out_x0 - 1.0, dc_jack_y_min, z_split - 0.1])
             cube([wall_thickness + 3.0, dc_jack_y_max - dc_jack_y_min, dc_jack_z_top - z_split + 0.1]);
 
-        // D. J4 4-Pin Vertical LIN Header Notch (East Edge + Roof Window)
+        // D. J4 4-Pin Vertical LIN Header Notch (East Edge + Roof Window + Finger Access Recess)
         // Opens East wall (for overhanging friction lock latch) and Top roof above J4
         translate([lin_hdr_x_min, lin_hdr_y_min, z_split - 0.1])
             cube([out_x1 - lin_hdr_x_min + 1.0, lin_hdr_y_max - lin_hdr_y_min, z_top_ext - z_split + 1.0]);
+        // Wide East-wall finger-access recess (Z = 5.00 to top) so the WR-WTB friction lock tab on the East side is easy to pinch and release
+        translate([91.20, lin_latch_finger_y0, lin_latch_finger_z0])
+            cube([out_x1 - 91.20 + 1.0, lin_latch_finger_y1 - lin_latch_finger_y0, z_top_ext - lin_latch_finger_z0 + 1.0]);
+        // Extra West roof finger relief above Z = 8.00 mm (X = 85.80..lin_hdr_x_min) for gripping the mating plug body
+        translate([85.80, lin_hdr_y_min, 8.00])
+            cube([out_x1 - 85.80 + 1.0, lin_hdr_y_max - lin_hdr_y_min, z_top_ext - 8.00 + 1.0]);
 
         // E. 4x Status LED Viewing Holes (through roof Z = 3.40 to 15.20)
         translate([led_d1[0], led_d1[1], 3.40])
