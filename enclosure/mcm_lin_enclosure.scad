@@ -61,8 +61,8 @@ internal_top_height = 11.50; // Z=1.60 to Z=13.10 mm (clears 12.30 mm DC jack)
 corner_radius = 3.20;
 top_edge_fillet = 1.60;   // Rounded top perimeter edge radius on Top Cover
 bot_edge_fillet = 1.60;   // Rounded bottom perimeter edge radius on Bottom Tray (inline with top)
-screw_cbore_d = 5.40;     // Ø5.40 mm counterbore for M2.5 socket/pan/countersunk heads
-screw_cbore_depth = 2.60; // 2.60 mm counterbore depth + 1.30 mm 45-deg print-friendly cone (3.90 mm total recess)
+screw_cbore_d = 5.40;     // Ø5.40 mm counterbore for Ø2.5 pan-head screws (Farnell 5116767, Ø4.4 mm head)
+screw_cbore_depth = 2.60; // 2.60 mm counterbore depth to flat pan-head seat + 2-stage sequential bridge (0.20 mm per layer)
 lip_height = 1.20;
 lip_width = 1.00;         // 1.00 mm lip width (>=0.8 mm MJF/SLS minimum feature thickness)
 lip_clearance = 0.25; // 0.25 mm per side (0.50 mm total XY clearance for Ultimaker S3 FDM fit)
@@ -167,10 +167,10 @@ module bottom_tray() {
     // 3. Add Standoffs and Compact Anti-Flex PCB Support Posts inside cavity (minimal material for SLS/MJF/FDM)
     difference() {
         union() {
-            // 3x M2.5 Standoff Pillars (Z = -3.00 to 0.00, Ø6.80 mm base to surround recessed screw counterbore)
+            // 3x M2.5 Standoff Pillars (Z = -3.00 to 0.00, Ø6.80 mm constant diameter surrounding screw bore)
             for (pt = [hole_bl, hole_br, hole_c]) {
                 translate([pt[0], pt[1], pcb_z_bot - standoff_height])
-                    cylinder(d1 = 6.80, d2 = 5.80, h = standoff_height);
+                    cylinder(d = 6.80, h = standoff_height);
             }
 
             // Compact PCB support standoffs under clear board margins (Z = -3.00 to 0.00)
@@ -210,19 +210,30 @@ module bottom_tray() {
 }
 
 module bottom_tray_complete() {
-    cbore_taper_h = (screw_cbore_d - 2.80) / 2; // 1.30 mm 45-deg self-supporting cone for FDM printing
+    bridge_layer_h = 0.20; // 0.20 mm per sequential bridging stage for support-free FDM & flat pan-head seat
+    screw_thru_d = 2.80;
     difference() {
         bottom_tray();
         for (pt = [hole_bl, hole_br, hole_c]) {
             // 1. Through hole Ø2.80 mm all the way through the base floor and standoff
             translate([pt[0], pt[1], z_bot_ext - 0.1])
-                cylinder(d = 2.80, h = standoff_height + floor_thickness + 1.0);
-            // 2. Recessed counterbore (Ø5.40 mm x 2.60 mm deep from bottom exterior) so screw heads sit completely flush/sunk
+                cylinder(d = screw_thru_d, h = standoff_height + floor_thickness + 1.0);
+            // 2. Recessed counterbore (Ø5.40 mm x 2.60 mm deep from bottom exterior) with flat pan-head seat at Z = -3.20 mm
             translate([pt[0], pt[1], z_bot_ext - 0.1])
                 cylinder(d = screw_cbore_d, h = screw_cbore_depth + 0.1);
-            // 3. 45-degree conical transition above counterbore (Z = -3.20 to -1.90) — prints cleanly without supports and fits countersunk/pan/socket screws
+            // 3. Two-stage sequential bridge above the flat counterbore roof (Z = -3.20 to -2.80 mm):
+            //    Prints cleanly without supports on FDM while providing a flat annular bearing surface for pan-head screws
+            //    Stage 1 (Z = -3.20 to -3.00): parallel chords bridged along X across the Ø5.40 mm circle
             translate([pt[0], pt[1], z_bot_ext + screw_cbore_depth - 0.01])
-                cylinder(d1 = screw_cbore_d, d2 = 2.80, h = cbore_taper_h + 0.02);
+                linear_extrude(height = bridge_layer_h + 0.02)
+                    intersection() {
+                        circle(d = screw_cbore_d);
+                        square([screw_cbore_d + 1.0, screw_thru_d], center = true);
+                    }
+            //    Stage 2 (Z = -3.00 to -2.80): orthogonal square (2.80 x 2.80 mm) bridged along Y
+            translate([pt[0], pt[1], z_bot_ext + screw_cbore_depth + bridge_layer_h - 0.01])
+                linear_extrude(height = bridge_layer_h + 0.02)
+                    square([screw_thru_d, screw_thru_d], center = true);
         }
     }
 }

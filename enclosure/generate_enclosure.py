@@ -46,8 +46,9 @@ CORNER_R = 3.20
 INNER_R = 1.20
 TOP_EDGE_FILLET = 1.60    # Rounded top perimeter fillet radius on Top Cover
 BOT_EDGE_FILLET = 1.60    # Rounded bottom perimeter fillet radius on Bottom Tray (inline with top)
-SCREW_CBORE_R = 2.70      # Ø5.40 mm counterbore for M2.5 socket/pan/countersunk screw heads
-SCREW_CBORE_DEPTH = 2.60  # 2.60 mm counterbore depth + 1.30 mm 45-deg print-friendly cone (3.90 mm total recess)
+SCREW_CBORE_R = 2.70      # Ø5.40 mm counterbore for Ø2.5 pan-head screws (Farnell 5116767, Ø4.4 mm head)
+SCREW_CBORE_DEPTH = 2.60  # 2.60 mm counterbore depth to flat pan-head seat + 0.40 mm 2-stage sequential bridge
+SCREW_BRIDGE_H = 0.20     # 0.20 mm per stage for 2-stage sequential bridging above flat counterbore seat
 SCREW_THRU_R = 1.40       # Ø2.80 mm M2.5 clearance hole
 LIP_HEIGHT = 1.20
 LIP_WIDTH = 1.00          # 1.00 mm lip width (>=0.8 mm MJF/SLS minimum feature thickness)
@@ -183,23 +184,27 @@ def build_top_text_sdf(X, Y):
 # ============================================================================
 # 2. 2D SDF EVALUATORS FOR EACH Z-SLAB
 # ============================================================================
-def screw_hole_radius_at_z(z_mid):
+def screw_hole_sdf_at_z(X, Y, hx, hy, z_mid):
     """
-    Return the hole radius at height z_mid for the 3 M2.5 mounting holes:
-      - Z in [-5.80, -3.20]: Ø5.40 mm (r = 2.70 mm) recessed counterbore for M2.5 screw heads
-      - Z in [-3.20, -1.90]: 45-degree conical taper from r = 2.70 mm down to r = 1.40 mm (100% support-free FDM printing)
-      - Z > -1.90: Ø2.80 mm (r = 1.40 mm) M2.5 screw shank clearance hole
+    Return the 2D SDF (<0 inside void) for a single M2.5 mounting hole at height z_mid:
+      - Z in [-5.80, -3.20]: Ø5.40 mm (r = 2.70 mm) recessed cylindrical counterbore with flat pan-head seat at Z = -3.20 mm
+      - Z in [-3.20, -3.00]: Stage-1 sequential bridge slot (X-bridged chords across Ø5.40 mm circle, Y width = 2.80 mm)
+      - Z in [-3.00, -2.80]: Stage-2 sequential bridge square (2.80 × 2.80 mm orthogonal bridge)
+      - Z > -2.80: Ø2.80 mm (r = 1.40 mm) M2.5 screw shank clearance hole
     """
-    z_cbore_top = Z_BOT_EXT + SCREW_CBORE_DEPTH      # -5.80 + 2.60 = -3.20
-    taper_h = SCREW_CBORE_R - SCREW_THRU_R           # 2.70 - 1.40 = 1.30
-    z_taper_top = z_cbore_top + taper_h              # -3.20 + 1.30 = -1.90
+    z_cbore_top = Z_BOT_EXT + SCREW_CBORE_DEPTH          # -5.80 + 2.60 = -3.20
+    z_bridge1_top = z_cbore_top + SCREW_BRIDGE_H         # -3.20 + 0.20 = -3.00
+    z_bridge2_top = z_bridge1_top + SCREW_BRIDGE_H       # -3.00 + 0.20 = -2.80
     if z_mid < z_cbore_top:
-        return SCREW_CBORE_R
-    elif z_mid < z_taper_top:
-        t = (z_mid - z_cbore_top) / taper_h
-        return SCREW_CBORE_R * (1.0 - t) + SCREW_THRU_R * t
+        return circle_sdf(X, Y, hx, hy, SCREW_CBORE_R)
+    elif z_mid < z_bridge1_top:
+        c_cbore = circle_sdf(X, Y, hx, hy, SCREW_CBORE_R)
+        b_slot = box_sdf(X, Y, hx - SCREW_CBORE_R - 0.5, hy - SCREW_THRU_R, hx + SCREW_CBORE_R + 0.5, hy + SCREW_THRU_R)
+        return np.maximum(c_cbore, b_slot)
+    elif z_mid < z_bridge2_top:
+        return box_sdf(X, Y, hx - SCREW_THRU_R, hy - SCREW_THRU_R, hx + SCREW_THRU_R, hy + SCREW_THRU_R)
     else:
-        return SCREW_THRU_R
+        return circle_sdf(X, Y, hx, hy, SCREW_THRU_R)
 
 
 def standoff_pillar_radius_at_z(z_mid):
@@ -232,20 +237,18 @@ def eval_bottom_tray_sdf(X, Y, z_mid):
     post_nl = box_sdf(X, Y, 68.40, PCB_Y1 + XY_CLEARANCE, 71.90, PCB_Y1 + XY_CLEARANCE + 1.60)
     post_nr = box_sdf(X, Y, 91.50, PCB_Y1 + XY_CLEARANCE, 94.50, PCB_Y1 + XY_CLEARANCE + 1.60)
 
-    r_hole = screw_hole_radius_at_z(z_mid)
-
     if z_mid < Z_BOT_FLOOR:
-        # Floor slab: Z in [-5.80, -3.00] — rounded bottom base with recessed M2.5 counterbores + 45-deg self-supporting taper
+        # Floor slab: Z in [-5.80, -3.00] — rounded bottom base with flat-seated M2.5 counterbores + Stage-1 sequential bridge
         base = outer
         for _, hx, hy in HOLES:
-            base = s_diff(base, circle_sdf(X, Y, hx, hy, r_hole))
+            base = s_diff(base, screw_hole_sdf_at_z(X, Y, hx, hy, z_mid))
         return base
 
     elif z_mid < PCB_Z_BOT:
         # Standoff & compact support post region: Z in [-3.00, 0.00]
         shell = s_diff(outer, inner_cav)
 
-        # 3x M2.5 Standoff Pillars (Ø6.80 -> Ø5.80 mm) surrounding the recessed counterbore taper
+        # 3x M2.5 Standoff Pillars (Ø6.80 mm constant diameter) surrounding the recessed counterbore
         r_pil = standoff_pillar_radius_at_z(z_mid)
         pillars = s_union(*[circle_sdf(X, Y, hx, hy, r_pil) for _, hx, hy in HOLES])
 
@@ -260,7 +263,7 @@ def eval_bottom_tray_sdf(X, Y, z_mid):
         solid = s_union(shell, pillars, post_tl, post_ml, post_tr, post_mr, post_nl_base, post_nr_base)
 
         for _, hx, hy in HOLES:
-            solid = s_diff(solid, circle_sdf(X, Y, hx, hy, r_hole))
+            solid = s_diff(solid, screw_hole_sdf_at_z(X, Y, hx, hy, z_mid))
         return solid
 
     elif z_mid < Z_SPLIT:
@@ -787,7 +790,7 @@ def verify_clearance_against_pcb(pcb_stl_path):
 
     bot_breaks = [
         -5.80, -5.60, -5.40, -5.20, -5.00, -4.80, -4.60, -4.40, -4.20,
-        -3.20, -3.00, -2.80, -2.60, -2.40, -2.20, -2.05, -1.90,
+        -3.20, -3.00, -2.80,
         0.00, 1.60, 2.80,
     ]
     top_breaks = [
@@ -954,9 +957,9 @@ def render_preview_sheet(out_png, tris_bot, tris_top, X, Y, text_sdf):
     ax4.add_patch(Rectangle((OUT_Y0, -5.8), OUT_Y1 - OUT_Y0, 2.8, facecolor="#475569", edgecolor="#94a3b8", lw=1.2, label="Bottom Tray (Z = -5.8 to +1.6 mm, Recessed Screws)"))
     ax4.add_patch(Rectangle((OUT_Y0, -3.0), 2.0, 4.6, facecolor="#475569", edgecolor="#94a3b8", lw=1.2))
     ax4.add_patch(Rectangle((OUT_Y1 - 2.0, -3.0), 2.0, 4.6, facecolor="#475569", edgecolor="#94a3b8", lw=1.2))
-    # Standoffs (Z = -3.0 to 0.0) & Recessed Screw Counterbores (Z = -5.8 to -3.2 + 45° cone to -1.9)
+    # Standoffs (Z = -3.0 to 0.0) & Flat-Seated Recessed Screw Counterbores (Z = -5.8 to -3.2 + 2-stage bridge to -2.8)
     for _, _, hy in HOLES:
-        ax4.add_patch(Rectangle((hy - 3.1, -3.0), 6.2, 3.0, facecolor="#64748b", edgecolor="#cbd5e1", lw=1.0))
+        ax4.add_patch(Rectangle((hy - 3.4, -3.0), 6.8, 3.0, facecolor="#64748b", edgecolor="#cbd5e1", lw=1.0))
         ax4.add_patch(Rectangle((hy - 2.7, -5.8), 5.4, 2.6, facecolor="#0f172a", edgecolor="#38bdf8", lw=1.0))
         ax4.add_patch(Rectangle((hy - 2.55, 1.6), 5.1, 11.5, facecolor="#0284c7", edgecolor="#bae6fd", lw=1.0, alpha=0.6))
         # M2.5 screw centerline
@@ -978,7 +981,7 @@ def render_preview_sheet(out_png, tris_bot, tris_top, X, Y, text_sdf):
     # U5 ESP32-S3 with overhanging antenna
     ax4.add_patch(Rectangle((-64.67, 1.6), 25.5, 3.1, facecolor="#94a3b8", edgecolor="#fff", alpha=0.8, label="U5 ESP32-S3 (Antenna overhangs PCB by 5.83 mm)"))
 
-    ax4.annotate("Ø5.4×2.6mm Recessed\nScrew Counterbore", xy=(-88.5, -4.5), xytext=(-78.0, -5.5),
+    ax4.annotate("Ø5.4×2.6mm Flat-Seat\nPan-Head Counterbore", xy=(-88.5, -4.5), xytext=(-78.0, -5.5),
                  color="#38bdf8", fontsize=8.0, fontweight="bold",
                  arrowprops=dict(arrowstyle="->", color="#38bdf8", lw=1.0))
     ax4.annotate("6.65 mm Antenna Bay\n(0.82 mm tip clearance)", xy=(-39.17, 3.2), xytext=(-54.0, 8.8),
@@ -1010,7 +1013,7 @@ def main():
     print("Building Bottom Tray 3D mesh...")
     bot_breaks = [
         -5.80, -5.60, -5.40, -5.20, -5.00, -4.80, -4.60, -4.40, -4.20,
-        -3.20, -3.00, -2.80, -2.60, -2.40, -2.20, -2.05, -1.90,
+        -3.20, -3.00, -2.80,
         0.00, 1.60, 2.80,
     ]
     tris_bot = generate_solid_stl_tris(xs, ys, bot_breaks, eval_bottom_tray_sdf)
