@@ -45,21 +45,21 @@ TOP_CAVITY_H = 11.50  # Z=1.60 to 13.10 mm (clears Z=12.295 mm DC barrel jack)
 CORNER_R = 3.20
 INNER_R = 1.20
 TOP_EDGE_FILLET = 1.60    # Rounded top perimeter fillet radius on Top Cover
+BOT_EDGE_FILLET = 1.60    # Rounded bottom perimeter fillet radius on Bottom Tray (inline with top)
 SCREW_CBORE_R = 2.70      # Ø5.40 mm counterbore for M2.5 socket/pan/countersunk screw heads
 SCREW_CBORE_DEPTH = 2.60  # 2.60 mm counterbore depth + 1.30 mm 45-deg print-friendly cone (3.90 mm total recess)
 SCREW_THRU_R = 1.40       # Ø2.80 mm M2.5 clearance hole
 LIP_HEIGHT = 1.20
-LIP_WIDTH = 0.85
+LIP_WIDTH = 1.00          # 1.00 mm lip width (>=0.8 mm MJF/SLS minimum feature thickness)
 LIP_XY_CLEARANCE = 0.25   # 0.25 mm radial / per-side clearance (0.50 mm total XY fit for Ultimaker S3 FDM)
 LIP_Z_CLEARANCE = 0.25    # 0.25 mm vertical clearance above interlocking lip (Z=2.80 vs Z=3.05)
 
-# Expanded J4 LIN connector cutout & East latch finger-access zone
-LIN_X_MIN = 87.80         # Expanded West to 87.80 mm (1.50 mm clearance from J4 body at 89.30 mm)
-LIN_Y_MIN = -86.20        # Expanded South to -86.20 mm
-LIN_Y_MAX = -74.50        # Expanded North to -74.50 mm
-LIN_FINGER_Y0 = -87.20    # Wide East-wall finger recess South bound (13.20 mm wide)
-LIN_FINGER_Y1 = -74.00    # Wide East-wall finger recess North bound
-LIN_FINGER_Z0 = 5.00      # Finger access recess starts 3.40 mm above PCB split
+# Uniform-Y rectangular J4 LIN connector cutout with 1.50 mm protective shelf over SMD cap/board behind J4
+LIN_X_MIN = 88.80         # Lower cutout West bound (clears J4 body at 89.30 mm by 0.50 mm, covers SMD parts at X<=87.58)
+LIN_LOCK_X_MIN = 85.80    # Upper cutout West bound above Z=5.00 mm (3.50 mm room behind J4 for lock mechanism)
+LIN_LOCK_Z_MIN = 5.00     # Top of 1.50 mm thick protective shelf (Z=3.50..5.00 mm) above the capacitor/board behind J4
+LIN_Y_MIN = -86.20        # -86.20 mm South bound
+LIN_Y_MAX = -74.50        # -74.50 mm North bound
 
 IN_X0 = PCB_X0 - XY_CLEARANCE       # 59.65
 IN_X1 = PCB_X1 + XY_CLEARANCE       # 95.35
@@ -119,37 +119,55 @@ def s_diff(a, *subtracts):
 
 
 def build_top_text_sdf(X, Y):
-    """Create a 2D signed distance field (<0 inside letters) for debossed roof markings."""
+    """Create a 2D signed distance field (<0 inside letters/symbols) for debossed roof markings."""
     from scipy.ndimage import distance_transform_edt
 
     w_px, h_px = 800, 1140
     img = Image.new("L", (w_px, h_px), 0)
     draw = ImageDraw.Draw(img)
     try:
-        font_lg = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 54)
-        font_md = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
+        font_lg = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 52)
+        font_md = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 34)
+        font_sm = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 29)
     except Exception:
-        font_lg = font_md = ImageFont.load_default()
+        font_lg = font_md = font_sm = ImageFont.load_default()
 
     def mm_to_px(xm, ym):
         px = int((xm - OUT_X0) / (OUT_X1 - OUT_X0) * w_px)
         py = int((OUT_Y1 - ym) / (OUT_Y1 - OUT_Y0) * h_px)
         return px, py
 
-    # Main title centered on upper lid over ESP32 (stroke >= 0.65 mm for 0.4mm FDM nozzle)
-    px, py = mm_to_px(78.0, -53.5)
+    # 1. Main title centered on upper lid over ESP32
+    px, py = mm_to_px(77.5, -55.0)
     draw.text((px, py), "MCM-LIN", fill=255, font=font_lg, anchor="mm", stroke_width=1, stroke_fill=255)
 
-    # Left connector labels (stroke >= 0.55 mm for 0.4mm FDM nozzle)
-    px, py = mm_to_px(63.0, -60.7)
+    # 2. Left connector labels (USB-C and DC Barrel Jack)
+    px, py = mm_to_px(62.0, -60.7)
     draw.text((px, py), "USB", fill=255, font=font_md, anchor="lm", stroke_width=1, stroke_fill=255)
 
-    px, py = mm_to_px(63.0, -80.85)
-    draw.text((px, py), "DC IN", fill=255, font=font_md, anchor="lm", stroke_width=1, stroke_fill=255)
+    px, py = mm_to_px(62.0, -80.85)
+    draw.text((px, py), "VIN", fill=255, font=font_md, anchor="lm", stroke_width=1, stroke_fill=255)
 
-    # Right J4 LIN connector label (shifted slightly West of expanded LIN cutout)
-    px, py = mm_to_px(84.8, -80.3)
+    # 3. Right J4 LIN connector label
+    px, py = mm_to_px(84.2, -80.3)
     draw.text((px, py), "LIN", fill=255, font=font_md, anchor="rm", stroke_width=1, stroke_fill=255)
+
+    # 4. Top-Left Power LED (D1): IEC Power Symbol + "PWR"
+    # Draw IEC standby power icon at (62.3, -46.3) and "PWR" to the right of D1 at (67.4, -46.3)
+    pcx, pcy = mm_to_px(62.3, -46.293)
+    r_ico = 19  # ~0.95 mm radius
+    draw.arc([pcx - r_ico, pcy - r_ico, pcx + r_ico, pcy + r_ico], start=-50, end=230, fill=255, width=6)
+    draw.line([(pcx, pcy - r_ico - 4), (pcx, pcy + 2)], fill=255, width=6)
+    px, py = mm_to_px(67.4, -46.293)
+    draw.text((px, py), "PWR", fill=255, font=font_sm, anchor="lm", stroke_width=1, stroke_fill=255)
+
+    # 5. Top-Right Status Feedback LEDs (D10 & D7): "STAT" label next to single shared round port
+    px, py = mm_to_px(91.3, -46.800)
+    draw.text((px, py), "STAT", fill=255, font=font_sm, anchor="rm", stroke_width=1, stroke_fill=255)
+
+    # 6. Lower-Right VOUT Indicator LED (D6, next to J4): "VOUT"
+    px, py = mm_to_px(91.3, -73.700)
+    draw.text((px, py), "VOUT", fill=255, font=font_sm, anchor="rm", stroke_width=1, stroke_fill=255)
 
     mask = np.array(img) > 128
     px_size = (OUT_X1 - OUT_X0) / w_px
@@ -185,60 +203,70 @@ def screw_hole_radius_at_z(z_mid):
 
 
 def standoff_pillar_radius_at_z(z_mid):
-    """Taper standoff outer diameter from Ø6.80 mm (r=3.40) at floor to Ø5.80 mm (r=2.90) at PCB bottom."""
-    t = np.clip((z_mid - Z_BOT_FLOOR) / STANDOFF_H, 0.0, 1.0)
-    return 3.40 * (1.0 - t) + 2.90 * t
+    """Constant Ø6.80 mm (r=3.40 mm) standoff outer diameter for clean, step-free vertical walls."""
+    return 3.40
+
+
+def bottom_tray_outer_sdf_at_z(X, Y, z_mid):
+    """Apply a smooth quarter-circle fillet (radius BOT_EDGE_FILLET) along the bottom exterior perimeter."""
+    z_fillet_end = Z_BOT_EXT + BOT_EDGE_FILLET
+    if z_mid >= z_fillet_end:
+        inset = 0.0
+    else:
+        dz = np.clip(z_fillet_end - z_mid, 0.0, BOT_EDGE_FILLET)
+        inset = BOT_EDGE_FILLET - np.sqrt(np.maximum(0.0, BOT_EDGE_FILLET**2 - dz**2))
+    return rounded_rect_sdf(
+        X, Y,
+        OUT_X0 + inset, OUT_Y0 + inset,
+        OUT_X1 - inset, OUT_Y1 - inset,
+        max(0.4, CORNER_R - inset),
+    )
 
 
 def eval_bottom_tray_sdf(X, Y, z_mid):
     """Return 2D signed distance (<0 inside solid) for Bottom Tray at height z_mid."""
-    outer = rounded_rect_sdf(X, Y, OUT_X0, OUT_Y0, OUT_X1, OUT_Y1, CORNER_R)
+    outer = bottom_tray_outer_sdf_at_z(X, Y, z_mid)
     inner_cav = rounded_rect_sdf(X, Y, IN_X0, IN_Y0, IN_X1, IN_Y1, INNER_R)
 
-    # North PCB stop ribs on left and right of ESP32 antenna extend all the way to the base floor (-3.00 to +1.60)
-    rib_nl = box_sdf(X, Y, IN_X0 - 0.5, PCB_Y1 + XY_CLEARANCE, 72.40, PCB_Y1 + XY_CLEARANCE + 1.60)
-    rib_nr = box_sdf(X, Y, 91.40, PCB_Y1 + XY_CLEARANCE, IN_X1 + 0.5, PCB_Y1 + XY_CLEARANCE + 1.60)
+    # 2x Compact North PCB stop posts on left and right of ESP32 antenna (-3.00 to +1.60)
+    post_nl = box_sdf(X, Y, 68.40, PCB_Y1 + XY_CLEARANCE, 71.90, PCB_Y1 + XY_CLEARANCE + 1.60)
+    post_nr = box_sdf(X, Y, 91.50, PCB_Y1 + XY_CLEARANCE, 94.50, PCB_Y1 + XY_CLEARANCE + 1.60)
 
     r_hole = screw_hole_radius_at_z(z_mid)
 
     if z_mid < Z_BOT_FLOOR:
-        # Floor slab: Z in [-5.80, -3.00] — solid base with recessed M2.5 counterbores + 45-deg self-supporting taper
+        # Floor slab: Z in [-5.80, -3.00] — rounded bottom base with recessed M2.5 counterbores + 45-deg self-supporting taper
         base = outer
         for _, hx, hy in HOLES:
             base = s_diff(base, circle_sdf(X, Y, hx, hy, r_hole))
         return base
 
     elif z_mid < PCB_Z_BOT:
-        # Standoff & support ledge region: Z in [-3.00, 0.00]
+        # Standoff & compact support post region: Z in [-3.00, 0.00]
         shell = s_diff(outer, inner_cav)
 
         # 3x M2.5 Standoff Pillars (Ø6.80 -> Ø5.80 mm) surrounding the recessed counterbore taper
         r_pil = standoff_pillar_radius_at_z(z_mid)
         pillars = s_union(*[circle_sdf(X, Y, hx, hy, r_pil) for _, hx, hy in HOLES])
 
-        # Corner gussets tying BL and BR standoffs to South/Side walls
-        gusset_bl = box_sdf(X, Y, IN_X0 - 0.5, IN_Y0 - 0.5, 64.00, -87.00)
-        gusset_br = box_sdf(X, Y, 91.00, IN_Y0 - 0.5, IN_X1 + 0.5, -87.00)
+        # Compact PCB support standoffs under clear board margins (replaces bulky continuous ledges & corner blocks)
+        post_tl = box_sdf(X, Y, IN_X0 - 0.5, -48.00, PCB_X0 + 1.20, -44.65)
+        post_ml = box_sdf(X, Y, IN_X0 - 0.5, -68.00, PCB_X0 + 1.20, -65.50)
+        post_tr = box_sdf(X, Y, PCB_X1 - 1.20, -48.00, IN_X1 + 0.5, -44.65)
+        post_mr = box_sdf(X, Y, PCB_X1 - 1.20, -66.50, IN_X1 + 0.5, -64.00)
+        post_nl_base = box_sdf(X, Y, 68.40, PCB_Y1 - 1.00, 71.90, PCB_Y1 + XY_CLEARANCE + 1.60)
+        post_nr_base = box_sdf(X, Y, 91.50, PCB_Y1 - 1.00, 94.50, PCB_Y1 + XY_CLEARANCE + 1.60)
 
-        # Anti-flex PCB support ledges under clear board margins + North stop ribs reaching the floor
-        ledge_tl = box_sdf(X, Y, IN_X0 - 0.5, -54.50, PCB_X0 + 1.20, -44.65)
-        ledge_tn = box_sdf(X, Y, PCB_X0, PCB_Y1 - 1.20, 68.00, PCB_Y1 + 0.35)
-        ledge_ml = box_sdf(X, Y, IN_X0 - 0.5, -74.50, PCB_X0 + 1.20, -66.00)
-        ledge_tr = box_sdf(X, Y, PCB_X1 - 1.20, -66.50, IN_X1 + 0.5, -44.65)
-
-        solid = s_union(shell, pillars, gusset_bl, gusset_br, ledge_tl, ledge_tn, ledge_ml, ledge_tr, rib_nl, rib_nr)
+        solid = s_union(shell, pillars, post_tl, post_ml, post_tr, post_mr, post_nl_base, post_nr_base)
 
         for _, hx, hy in HOLES:
             solid = s_diff(solid, circle_sdf(X, Y, hx, hy, r_hole))
         return solid
 
     elif z_mid < Z_SPLIT:
-        # PCB cradle wall region: Z in [0.00, 1.60]
+        # PCB cradle wall region: Z in [0.00, 1.60] (clean outer wall, no USB-C step cutout)
         shell = s_diff(outer, inner_cav)
-        solid = s_union(shell, rib_nl, rib_nr)
-        if z_mid > 1.20:
-            usbc_relief = box_sdf(X, Y, OUT_X0 - 1.0, -60.70 - 6.30, OUT_X0 + 1.10, -60.70 + 6.30)
-            solid = s_diff(solid, usbc_relief)
+        solid = s_union(shell, post_nl, post_nr)
         return solid
 
     else:
@@ -247,7 +275,7 @@ def eval_bottom_tray_sdf(X, Y, z_mid):
         lip = s_diff(lip_outer, inner_cav)
         cut_usbc = box_sdf(X, Y, OUT_X0 - 1.0, -67.70, IN_X0 + 2.0, -53.70)
         cut_dc   = box_sdf(X, Y, OUT_X0 - 1.0, -86.65, IN_X0 + 2.0, -75.05)
-        cut_lin  = box_sdf(X, Y, LIN_X_MIN - 0.50, LIN_FINGER_Y0 - 0.50, OUT_X1 + 1.0, LIN_FINGER_Y1 + 0.50)
+        cut_lin  = box_sdf(X, Y, LIN_X_MIN - 0.50, LIN_Y_MIN - 0.50, OUT_X1 + 1.0, LIN_Y_MAX + 0.50)
         return s_diff(lip, cut_usbc, cut_dc, cut_lin)
 
 
@@ -274,14 +302,9 @@ def eval_top_cover_sdf(X, Y, z_mid, text_sdf=None):
     lip_rec_step = LIP_WIDTH + LIP_XY_CLEARANCE  # 0.85 + 0.25 = 1.10 mm
     z_lip_top = Z_SPLIT + LIP_HEIGHT + LIP_Z_CLEARANCE  # 1.60 + 1.20 + 0.25 = 3.05 mm
 
-    # Expanded J4 LIN cutout + East latch finger-pinch recess + upper West plug-grip relief
-    lin_notch = box_sdf(X, Y, LIN_X_MIN, LIN_Y_MIN, OUT_X1 + 1.0, LIN_Y_MAX)
-    if z_mid >= LIN_FINGER_Z0:
-        lin_finger_east = box_sdf(X, Y, 91.20, LIN_FINGER_Y0, OUT_X1 + 1.0, LIN_FINGER_Y1)
-        lin_notch = s_union(lin_notch, lin_finger_east)
-    if z_mid >= 8.00:
-        lin_grip_west = box_sdf(X, Y, 85.80, LIN_Y_MIN, OUT_X1 + 1.0, LIN_Y_MAX)
-        lin_notch = s_union(lin_notch, lin_grip_west)
+    # Uniform-Y rectangular J4 LIN cutout with 1.50 mm thick protective floor shelf (Z=3.50..5.00) over SMD parts behind J4
+    lin_x0 = LIN_LOCK_X_MIN if z_mid >= LIN_LOCK_Z_MIN else LIN_X_MIN
+    lin_notch = box_sdf(X, Y, lin_x0, LIN_Y_MIN, OUT_X1 + 1.0, LIN_Y_MAX)
 
     if z_mid < Z_TOP_IN:
         shell = s_diff(outer, inner_cav)
@@ -291,8 +314,8 @@ def eval_top_cover_sdf(X, Y, z_mid, text_sdf=None):
         boss_br = circle_sdf(X, Y, HOLES[1][1], HOLES[1][2], 2.55)
 
         # In the lower lip zone (Z < 3.05 mm), inset hold-down pillars 0.25 mm from inner cavity walls
-        # and North stop rib so they never interfere with the bottom tray lip or side ribs.
-        # Above Z = 3.05 mm, tie both corner gussets and hold-down pillars solidly into the outer walls.
+        # and North stop posts so they never interfere with the bottom tray lip or posts.
+        # Above Z = 3.05 mm, tie hold-down pillars into the outer walls.
         if z_mid < z_lip_top:
             hd_tl = box_sdf(X, Y, IN_X0 + LIP_XY_CLEARANCE, -46.50, 61.30, -44.90)
             hd_ml = box_sdf(X, Y, IN_X0 + LIP_XY_CLEARANCE, -67.40, 61.20, -65.60)
@@ -315,29 +338,27 @@ def eval_top_cover_sdf(X, Y, z_mid, text_sdf=None):
             lip_channel = s_diff(lip_rec_outer, lip_rec_inner)
             solid = s_diff(solid, lip_channel)
         else:
-            gusset_bl = box_sdf(X, Y, IN_X0 - 0.5, IN_Y0 - 0.5, 63.70, -86.00)
-            gusset_br = box_sdf(X, Y, 91.30, IN_Y0 - 0.5, IN_X1 + 0.5, -86.00)
             hd_tl = box_sdf(X, Y, IN_X0 - 0.5, -46.50, 61.30, -44.90)
             hd_ml = box_sdf(X, Y, IN_X0 - 0.5, -67.40, 61.20, -65.60)
             hd_mr = box_sdf(X, Y, 93.70, -66.30, IN_X1 + 0.5, -64.20)
-            solid = s_union(shell, boss_c, boss_bl, boss_br, gusset_bl, gusset_br, hd_tl, hd_ml, hd_mr)
+            solid = s_union(shell, boss_c, boss_bl, boss_br, hd_tl, hd_ml, hd_mr)
 
         if z_mid >= 3.50:
+            # Uniform 1.60 mm thick internal J4 shroud wall (X = 84.20..95.35, Y = -87.80..-72.40) closes off the view into the box around J4
+            lin_shroud = np.maximum(outer, box_sdf(X, Y, 84.20, -87.80, OUT_X1, -72.40))
             chim_d1 = circle_sdf(X, Y, LED_D1[0], LED_D1[1], 2.10)
             chim_d6 = circle_sdf(X, Y, LED_D6[0], LED_D6[1], 2.10)
-            chim_d10_7 = box_sdf(X, Y, LED_D10[0] - 1.30, LED_D10[1] - 1.50, LED_D7[0] + 1.30, LED_D7[1] + 1.50)
-            solid = s_union(solid, chim_d1, chim_d6, chim_d10_7)
+            chim_d10_7 = circle_sdf(X, Y, 0.5 * (LED_D10[0] + LED_D7[0]), LED_D10[1], 2.20)
+            solid = s_union(solid, lin_shroud, chim_d1, chim_d6, chim_d10_7)
 
         if z_mid < 11.10:
+            # Ø2.05 mm pilot hole (r = 1.025 mm) optimized for Ø2.5x10mm thread-forming screws for plastic (TR Fastenings Plas-Tech 30)
             for _, hx, hy in HOLES:
-                solid = s_diff(solid, circle_sdf(X, Y, hx, hy, 1.125))
+                solid = s_diff(solid, circle_sdf(X, Y, hx, hy, 1.025))
 
         if z_mid < 5.25:
             usbc_hole = box_sdf(X, Y, OUT_X0 - 1.0, -60.70 - 4.75, IN_X0 + 1.0, -60.70 + 4.75)
             solid = s_diff(solid, usbc_hole)
-        if z_mid < 6.50:
-            usbc_recess = box_sdf(X, Y, OUT_X0 - 1.0, -60.70 - 6.30, OUT_X0 + 1.10, -60.70 + 6.30)
-            solid = s_diff(solid, usbc_recess)
 
         if z_mid < 12.60:
             dc_hole = box_sdf(X, Y, OUT_X0 - 1.0, -85.65, IN_X0 + 1.5, -76.05)
@@ -350,8 +371,7 @@ def eval_top_cover_sdf(X, Y, z_mid, text_sdf=None):
                 solid,
                 circle_sdf(X, Y, LED_D1[0], LED_D1[1], 1.00),
                 circle_sdf(X, Y, LED_D6[0], LED_D6[1], 1.00),
-                box_sdf(X, Y, LED_D10[0] - 0.525, LED_D10[1] - 0.90, LED_D10[0] + 0.525, LED_D10[1] + 0.90),
-                box_sdf(X, Y, LED_D7[0] - 0.525, LED_D7[1] - 0.90, LED_D7[0] + 0.525, LED_D7[1] + 0.90),
+                circle_sdf(X, Y, 0.5 * (LED_D10[0] + LED_D7[0]), LED_D10[1], 1.20),
             )
         return solid
 
@@ -362,8 +382,7 @@ def eval_top_cover_sdf(X, Y, z_mid, text_sdf=None):
             lin_notch,
             circle_sdf(X, Y, LED_D1[0], LED_D1[1], 1.00),
             circle_sdf(X, Y, LED_D6[0], LED_D6[1], 1.00),
-            box_sdf(X, Y, LED_D10[0] - 0.525, LED_D10[1] - 0.90, LED_D10[0] + 0.525, LED_D10[1] + 0.90),
-            box_sdf(X, Y, LED_D7[0] - 0.525, LED_D7[1] - 0.90, LED_D7[0] + 0.525, LED_D7[1] + 0.90),
+            circle_sdf(X, Y, 0.5 * (LED_D10[0] + LED_D7[0]), LED_D10[1], 1.20),
         )
         if z_mid >= 14.70 and text_sdf is not None:
             solid = s_diff(solid, text_sdf)
@@ -378,8 +397,8 @@ def triangulate_2d_field(S, X, Y):
     Given a 2D signed distance field S (ny, nx) where S < 0 is inside,
     extract both:
       - 2D interior triangles [(N, 3, 2)] covering the region S < 0
-        (merging consecutive full-interior cells along X to reduce triangle count by ~10x)
       - 2D boundary directed segments [(M, 2, 2)] along S = 0 (CCW around S < 0)
+    Uses exact per-cell marching squares (no T-junctions) so the 3D mesh is 100% watertight manifold.
     """
     S = np.where(np.abs(S) < 1e-9, 1e-9, S)
 
@@ -456,8 +475,8 @@ def triangulate_2d_field(S, X, Y):
     tris_list = []
     segs_list = []
 
-    # Boundary cases 1..14
-    for case_val in range(1, 15):
+    # All active cases 1..15 (including case 15 without horizontal quad merging so no T-junctions occur!)
+    for case_val in range(1, 16):
         mask = (code == case_val)
         if not np.any(mask):
             continue
@@ -472,26 +491,6 @@ def triangulate_2d_field(S, X, Y):
             pb = pts[b][mask]
             segs_list.append(np.stack([pa, pb], axis=1))
 
-    # Full interior cells (case 15): merge horizontal runs along X
-    full = (code == 15)
-    if np.any(full):
-        ny_c, nx_c = full.shape
-        padded = np.pad(full, ((0, 0), (1, 1)), constant_values=False)
-        diff = np.diff(padded.astype(int), axis=1)
-        iy_s, ix_s = np.where(diff == 1)
-        _, ix_e = np.where(diff == -1)
-        if len(iy_s) > 0:
-            xa = x0[iy_s, ix_s]
-            xb = x1[iy_s, ix_e - 1]
-            ya = y0[iy_s, ix_s]
-            yb = y1[iy_s, ix_s]
-            p00 = np.column_stack([xa, ya])
-            p10 = np.column_stack([xb, ya])
-            p11 = np.column_stack([xb, yb])
-            p01 = np.column_stack([xa, yb])
-            tris_list.append(np.stack([p00, p10, p11], axis=1))
-            tris_list.append(np.stack([p00, p11, p01], axis=1))
-
     tris_2d = np.concatenate(tris_list, axis=0) if tris_list else np.zeros((0, 3, 2))
     segs_2d = np.concatenate(segs_list, axis=0) if segs_list else np.zeros((0, 2, 2))
     return tris_2d, segs_2d
@@ -499,27 +498,155 @@ def triangulate_2d_field(S, X, Y):
 
 def generate_solid_stl_tris(xs, ys, z_breaks, sdf_func, **kwargs):
     """
-    Generate 3D triangles (N, 3, 3) for a multi-slab 2.5D solid defined by sdf_func.
-    Eliminates internal coplanar faces between consecutive slabs via boolean difference
-    at each z_break interface.
+    Generate 100% watertight, 2-manifold, zero-self-intersection 3D triangles (N, 3, 3)
+    for a multi-slab 2.5D solid defined by sdf_func.
     """
     X, Y = np.meshgrid(xs, ys, indexing="xy")
     n_slabs = len(z_breaks) - 1
     sdfs = []
     for k in range(n_slabs):
         zm = 0.5 * (z_breaks[k] + z_breaks[k + 1])
-        sdfs.append(sdf_func(X, Y, zm, **kwargs))
+        s = sdf_func(X, Y, zm, **kwargs)
+        sdfs.append(np.where(np.abs(s) < 1e-9, 1e-9, s))
 
+    ms_polys = {
+        0:  [],
+        1:  [[0, 4, 7]],
+        2:  [[1, 5, 4]],
+        3:  [[0, 1, 5, 7]],
+        4:  [[2, 6, 5]],
+        5:  [[0, 4, 7], [2, 6, 5]],
+        6:  [[1, 2, 6, 4]],
+        7:  [[0, 1, 2, 6, 7]],
+        8:  [[3, 7, 6]],
+        9:  [[0, 4, 6, 3]],
+        10: [[1, 5, 4], [3, 7, 6]],
+        11: [[0, 1, 5, 6, 3]],
+        12: [[3, 7, 5, 2]],
+        13: [[0, 4, 5, 2, 3]],
+        14: [[1, 2, 3, 7, 4]],
+        15: [[0, 1, 2, 3]],
+    }
+    # Complement polygons (for Cell \ P when one slab is case 15 and the other is case c):
+    # Must match the exact diagonal choice of ms_segs[c] for saddle cases 5 and 10!
+    ms_comp_polys = {
+        k: ms_polys[15 ^ k] for k in range(16)
+    }
+    ms_comp_polys[5]  = [[1, 5, 6, 3, 7, 4]]  # Complement of [(4, 7), (6, 5)] is connected hexagon
+    ms_comp_polys[10] = [[0, 4, 5, 2, 6, 7]]  # Complement of [(5, 4), (7, 6)] is connected hexagon
+    ms_segs = {
+        0:  [],
+        1:  [(4, 7)],
+        2:  [(5, 4)],
+        3:  [(5, 7)],
+        4:  [(6, 5)],
+        5:  [(4, 7), (6, 5)],
+        6:  [(6, 4)],
+        7:  [(6, 7)],
+        8:  [(7, 6)],
+        9:  [(4, 6)],
+        10: [(5, 4), (7, 6)],
+        11: [(5, 6)],
+        12: [(7, 5)],
+        13: [(4, 5)],
+        14: [(7, 4)],
+        15: [],
+    }
+
+    def get_cell_data(S):
+        s00, s10, s11, s01 = S[:-1, :-1], S[:-1, 1:], S[1:, 1:], S[1:, :-1]
+        x0, x1, y0, y1 = X[:-1, :-1], X[:-1, 1:], Y[:-1, :-1], Y[1:, :-1]
+        c0 = np.stack([x0, y0], axis=-1)
+        c1 = np.stack([x1, y0], axis=-1)
+        c2 = np.stack([x1, y1], axis=-1)
+        c3 = np.stack([x0, y1], axis=-1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t0 = np.clip(s00 / (s00 - s10), 0.0, 1.0)
+            t1 = np.clip(s10 / (s10 - s11), 0.0, 1.0)
+            t2 = np.clip(s11 / (s11 - s01), 0.0, 1.0)
+            t3 = np.clip(s01 / (s01 - s00), 0.0, 1.0)
+        e0 = c0 + t0[..., None] * (c1 - c0)
+        e1 = c1 + t1[..., None] * (c2 - c1)
+        e2 = c2 + t2[..., None] * (c3 - c2)
+        e3 = c3 + t3[..., None] * (c0 - c3)
+        code = ((s00 < 0).astype(int) | ((s10 < 0).astype(int) << 1)
+                | ((s11 < 0).astype(int) << 2) | ((s01 < 0).astype(int) << 3))
+        pts = [c0, c1, c2, c3, e0, e1, e2, e3]
+        return code, pts, [t0, t1, t2, t3]
+
+    def triangulate_cells(code, pts, active_mask=None, poly_table=None):
+        if poly_table is None:
+            poly_table = ms_polys
+        t_list = []
+        c_use = np.where(active_mask, code, 0) if active_mask is not None else code
+        for case_val in range(1, 16):
+            m = (c_use == case_val)
+            if not np.any(m):
+                continue
+            for poly in poly_table[case_val]:
+                v0 = pts[poly[0]][m]
+                for idx in range(1, len(poly) - 1):
+                    v1 = pts[poly[idx]][m]
+                    v2 = pts[poly[idx + 1]][m]
+                    t_list.append(np.stack([v0, v1, v2], axis=1))
+        return np.concatenate(t_list, axis=0) if t_list else np.zeros((0, 3, 2))
+
+    def extract_segs(code, pts):
+        s_list = []
+        for case_val in range(1, 15):
+            m = (code == case_val)
+            if not np.any(m):
+                continue
+            for a, b in ms_segs[case_val]:
+                s_list.append(np.stack([pts[a][m], pts[b][m]], axis=1))
+        return np.concatenate(s_list, axis=0) if s_list else np.zeros((0, 2, 2))
+
+    def side_interval(code_val, t_val, side_idx):
+        in_a = (code_val >> side_idx) & 1
+        in_b = (code_val >> ((side_idx + 1) % 4)) & 1
+        if in_a and in_b:
+            return [(0.0, 1.0)]
+        elif in_a and not in_b:
+            return [(0.0, t_val)]
+        elif not in_a and in_b:
+            return [(t_val, 1.0)]
+        else:
+            return []
+
+    def subtract_1d_intervals(iv_pos, iv_neg):
+        pts_1d = {0.0, 1.0}
+        for a, b in iv_pos:
+            pts_1d.add(float(a))
+            pts_1d.add(float(b))
+        for a, b in iv_neg:
+            pts_1d.add(float(a))
+            pts_1d.add(float(b))
+        sorted_p = sorted(pts_1d)
+        segs_1d = []
+        for idx in range(len(sorted_p) - 1):
+            u, v = sorted_p[idx], sorted_p[idx + 1]
+            if v - u < 1e-9:
+                continue
+            mid = 0.5 * (u + v)
+            in_p = any(a <= mid <= b for a, b in iv_pos)
+            in_n = any(a <= mid <= b for a, b in iv_neg)
+            if in_p and not in_n:
+                segs_1d.append((u, v))
+            elif in_n and not in_p:
+                segs_1d.append((v, u))
+        return segs_1d
+
+    cell_data = [get_cell_data(S) for S in sdfs]
     all_tris_3d = []
 
     # 1. Vertical walls for each slab [z_k, z_{k+1}]
     for k in range(n_slabs):
         z0, z1 = z_breaks[k], z_breaks[k + 1]
-        _, segs_2d = triangulate_2d_field(sdfs[k], X, Y)
+        code, pts, _ = cell_data[k]
+        segs_2d = extract_segs(code, pts)
         if len(segs_2d) > 0:
             n = len(segs_2d)
-            p0 = segs_2d[:, 0, :]
-            p1 = segs_2d[:, 1, :]
+            p0, p1 = segs_2d[:, 0, :], segs_2d[:, 1, :]
             v00 = np.column_stack([p0, np.full(n, z0)])
             v10 = np.column_stack([p1, np.full(n, z0)])
             v11 = np.column_stack([p1, np.full(n, z1)])
@@ -531,36 +658,93 @@ def generate_solid_stl_tris(xs, ys, z_breaks, sdf_func, **kwargs):
     for k in range(n_slabs + 1):
         zk = z_breaks[k]
         if k == 0:
-            s_down = sdfs[0]
-        elif k < n_slabs:
-            s_down = s_diff(sdfs[k], sdfs[k - 1])
+            code, pts, _ = cell_data[0]
+            tris_down = triangulate_cells(code, pts)
+            tris_up = np.zeros((0, 3, 2))
+        elif k == n_slabs:
+            code, pts, _ = cell_data[n_slabs - 1]
+            tris_down = np.zeros((0, 3, 2))
+            tris_up = triangulate_cells(code, pts)
         else:
-            s_down = None
+            sp, sc = sdfs[k - 1], sdfs[k]
+            code_p, pts_p, ts_p = cell_data[k - 1]
+            code_c, pts_c, ts_c = cell_data[k]
 
-        if s_down is not None and np.any(s_down < 0):
-            tris_2d, _ = triangulate_2d_field(s_down, X, Y)
-            if len(tris_2d) > 0:
-                n = len(tris_2d)
-                z_col = np.full((n, 3, 1), zk)
-                t3 = np.concatenate([tris_2d, z_col], axis=-1)
-                all_tris_3d.append(t3[:, [0, 2, 1], :])
+            same_s = (
+                (sp[:-1, :-1] == sc[:-1, :-1]) & (sp[:-1, 1:] == sc[:-1, 1:])
+                & (sp[1:, 1:] == sc[1:, 1:]) & (sp[1:, :-1] == sc[1:, :-1])
+            )
+            both_0 = (code_p == 0) & (code_c == 0)
+            both_15 = (code_p == 15) & (code_c == 15)
+            inactive = same_s | both_0 | both_15
 
-        if k == n_slabs:
-            s_up = sdfs[n_slabs - 1]
-        elif k > 0:
-            s_up = s_diff(sdfs[k - 1], sdfs[k])
-        else:
-            s_up = None
+            m_down_only = (~inactive) & (code_p == 0) & (code_c > 0)
+            m_up_only = (~inactive) & (code_c == 0) & (code_p > 0)
+            m_p15 = (~inactive) & (code_p == 15) & (code_c > 0) & (code_c < 15)
+            m_c15 = (~inactive) & (code_c == 15) & (code_p > 0) & (code_p < 15)
 
-        if s_up is not None and np.any(s_up < 0):
-            tris_2d, _ = triangulate_2d_field(s_up, X, Y)
-            if len(tris_2d) > 0:
-                n = len(tris_2d)
-                z_col = np.full((n, 3, 1), zk)
-                t3 = np.concatenate([tris_2d, z_col], axis=-1)
-                all_tris_3d.append(t3)
+            t_down_list = [triangulate_cells(code_c, pts_c, m_down_only)]
+            t_up_list = [triangulate_cells(code_p, pts_p, m_up_only)]
 
-    return np.concatenate(all_tris_3d, axis=0)
+            if np.any(m_p15):
+                t_up_list.append(triangulate_cells(code_c, pts_c, m_p15, poly_table=ms_comp_polys))
+            if np.any(m_c15):
+                t_down_list.append(triangulate_cells(code_p, pts_p, m_c15, poly_table=ms_comp_polys))
+
+            m_rem = (~inactive) & (~m_down_only) & (~m_up_only) & (~m_p15) & (~m_c15)
+            if np.any(m_rem):
+                iy, ix = np.where(m_rem)
+                for j, i in zip(iy, ix):
+                    cp_val = int(code_p[j, i])
+                    cc_val = int(code_c[j, i])
+                    loop_segs = []
+                    corners = [pts_p[0][j, i], pts_p[1][j, i], pts_p[2][j, i], pts_p[3][j, i]]
+                    for side_idx in range(4):
+                        ca = corners[side_idx]
+                        cb = corners[(side_idx + 1) % 4]
+                        iv_p = side_interval(cp_val, float(ts_p[side_idx][j, i]), side_idx)
+                        iv_c = side_interval(cc_val, float(ts_c[side_idx][j, i]), side_idx)
+                        for u, v in subtract_1d_intervals(iv_p, iv_c):
+                            pa = ca + u * (cb - ca)
+                            pb = ca + v * (cb - ca)
+                            loop_segs.append((pa, pb))
+
+                    for u_idx, v_idx in ms_segs[cp_val]:
+                        loop_segs.append((pts_p[u_idx][j, i], pts_p[v_idx][j, i]))
+                    for u_idx, v_idx in ms_segs[cc_val]:
+                        loop_segs.append((pts_c[v_idx][j, i], pts_c[u_idx][j, i]))
+
+                    if len(loop_segs) >= 3:
+                        pts_all = np.array([e[0] for e in loop_segs])
+                        centroid = np.mean(pts_all, axis=0)
+                        for pa, pb in loop_segs:
+                            if np.linalg.norm(pa - pb) > 1e-8:
+                                t_up_list.append(np.array([[centroid, pa, pb]]))
+
+            tris_down = np.concatenate(t_down_list, axis=0) if t_down_list else np.zeros((0, 3, 2))
+            tris_up = np.concatenate(t_up_list, axis=0) if t_up_list else np.zeros((0, 3, 2))
+
+        if len(tris_down) > 0:
+            z_col = np.full((len(tris_down), 3, 1), zk)
+            t3 = np.concatenate([tris_down, z_col], axis=-1)
+            all_tris_3d.append(t3[:, [0, 2, 1], :])
+        if len(tris_up) > 0:
+            z_col = np.full((len(tris_up), 3, 1), zk)
+            t3 = np.concatenate([tris_up, z_col], axis=-1)
+            all_tris_3d.append(t3)
+
+    tris = np.concatenate(all_tris_3d, axis=0)
+    # Remove any canceling opposite triangle pairs or degenerate triangles
+    v_int = np.round(tris * 1e5).astype(np.int64)
+    verts_flat = v_int.reshape(-1, 3)
+    _, inv = np.unique(verts_flat, axis=0, return_inverse=True)
+    faces = inv.reshape(-1, 3)
+    non_deg = (faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 2] != faces[:, 0])
+    tris = tris[non_deg]
+    faces = faces[non_deg]
+    s_faces = np.sort(faces, axis=1)
+    _, f_inv, f_counts = np.unique(s_faces, axis=0, return_inverse=True, return_counts=True)
+    return tris[(f_counts == 1)[f_inv]]
 
 
 def write_binary_stl(path, tris, header_text="MCM-LIN v1.2 Enclosure"):
@@ -602,12 +786,12 @@ def verify_clearance_against_pcb(pcb_stl_path):
     verts = np.unique(np.round(np.array(verts), 4), axis=0)
 
     bot_breaks = [
-        -5.80,
+        -5.80, -5.60, -5.40, -5.20, -5.00, -4.80, -4.60, -4.40, -4.20,
         -3.20, -3.00, -2.80, -2.60, -2.40, -2.20, -2.05, -1.90,
-        0.00, 1.20, 1.60, 2.80,
+        0.00, 1.60, 2.80,
     ]
     top_breaks = [
-        1.60, 3.05, 3.50, 5.00, 5.25, 6.50, 8.00, 11.10, 12.60, 13.10,
+        1.60, 3.05, 3.50, 5.00, 5.25, 11.10, 12.60, 13.10,
         13.50, 13.70, 13.90, 14.10, 14.30, 14.50, 14.70, 14.90, 15.10,
     ]
 
@@ -819,15 +1003,15 @@ def render_preview_sheet(out_png, tris_bot, tris_top, X, Y, text_sdf):
 
 def main():
     out_dir = os.path.dirname(os.path.abspath(__file__))
-    xs = np.linspace(OUT_X0 - 0.6, OUT_X1 + 0.6, 260)
-    ys = np.linspace(OUT_Y0 - 0.6, OUT_Y1 + 0.6, 370)
+    xs = np.linspace(OUT_X0 - 0.6, OUT_X1 + 0.6, 200)
+    ys = np.linspace(OUT_Y0 - 0.6, OUT_Y1 + 0.6, 280)
     X, Y = np.meshgrid(xs, ys, indexing="xy")
 
     print("Building Bottom Tray 3D mesh...")
     bot_breaks = [
-        -5.80,
+        -5.80, -5.60, -5.40, -5.20, -5.00, -4.80, -4.60, -4.40, -4.20,
         -3.20, -3.00, -2.80, -2.60, -2.40, -2.20, -2.05, -1.90,
-        0.00, 1.20, 1.60, 2.80,
+        0.00, 1.60, 2.80,
     ]
     tris_bot = generate_solid_stl_tris(xs, ys, bot_breaks, eval_bottom_tray_sdf)
 
@@ -842,10 +1026,10 @@ def main():
     write_binary_stl(bot_stl, tris_bot_print, "MCM-LIN v1.2 Bottom Tray")
     print(f"Saved {bot_stl} ({len(tris_bot_print)} triangles)")
 
-    print("Building Top Cover 3D mesh (rounded top edge, expanded LIN cutout)...")
+    print("Building Top Cover 3D mesh (rounded top edge, uniform LIN cutout)...")
     text_sdf = build_top_text_sdf(X, Y)
     top_breaks = [
-        1.60, 3.05, 3.50, 5.00, 5.25, 6.50, 8.00, 11.10, 12.60, 13.10,
+        1.60, 3.05, 3.50, 5.00, 5.25, 11.10, 12.60, 13.10,
         13.50, 13.70, 13.90, 14.10, 14.30, 14.50, 14.70, 14.90, 15.10,
     ]
     tris_top = generate_solid_stl_tris(xs, ys, top_breaks, eval_top_cover_sdf, text_sdf=text_sdf)
