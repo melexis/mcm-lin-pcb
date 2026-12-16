@@ -8,16 +8,17 @@ This directory contains a custom two-piece, support-free 3D-printable enclosure 
 
 | File | Description |
 | :--- | :--- |
-| `MCM-LIN-enclosure-bottom.stl` | **Bottom Tray** — pre-oriented flat on the `Z = 0` print bed (`39.7 × 57.0 × 8.6 mm`) with recessed `Ø5.4 mm` M2.5 screw counterbores. |
-| `MCM-LIN-enclosure-top.stl` | **Top Cover (Rounded Top Roof)** — pre-oriented upside-down on the `Z = 0` print bed (`39.7 × 57.0 × 13.5 mm`) for support-free printing. |
-| `mcm_lin_enclosure.scad` | Parametric **OpenSCAD** source model (supports switching between `self_tap` and `heat_insert` M2.5 bosses, wall thickness, and tolerances). |
-| `generate_enclosure.py` | Standalone Python generator that builds the binary STL meshes, verifies 3D clearances against the KiCad 3D PCB model, and renders the preview sheet. |
+| `MCM-LIN-enclosure-bottom.stl` | **Bottom Tray** — pre-oriented flat on the `Z = 0` print bed (`39.7 × 57.0 × 8.6 mm`) with `1.5°` mold-release draft and recessed `Ø5.4 mm` flat-seat screw counterbores. |
+| `MCM-LIN-enclosure-top.stl` | **Top Cover (Rounded Top Roof)** — pre-oriented upside-down on the `Z = 0` print bed (`39.7 × 57.0 × 13.5 mm`) with `1.5°` mold-release draft for support-free printing. |
+| `MCM-LIN-enclosure-3d.png` | **3D Isometric Render** — standalone 3D view of the assembled boxed device. |
+| `mcm_lin_enclosure.scad` | Parametric **OpenSCAD** source model (supports switching between `plastech_2p5`, `self_tap`, and `heat_insert` M2.5 bosses, `draft_angle_deg`, wall thickness, and tolerances). |
+| `generate_enclosure.py` | Standalone Python generator that builds the binary STL meshes, verifies 3D clearances against the KiCad 3D PCB model, and renders the preview sheet and 3D image. |
 
 ---
 
 ## Key Design Features
 
-* **Compact Benchtop Footprint**: **`39.7 mm (W) × 57.0 mm (L) × 20.9 mm (H)`** (`2.0 mm` wall/roof thickness, `2.8 mm` base floor, `3.2 mm` vertical corner radius, and matching **`1.6 mm` rounded top and bottom perimeter edges**).
+* **Compact Benchtop Footprint with `1.5°` Mold-Release Draft**: **`39.7 mm (W) × 57.0 mm (L) × 20.9 mm (H)`** at the `Z = 1.60 mm` parting line (`2.0 mm` wall/roof thickness, `2.8 mm` base floor, `3.2 mm` vertical corner radius, **`1.5°` continuous exterior sidewall draft angle** tapering away from the parting line for clean mold ejection, and matching **`1.6 mm` rounded top and bottom perimeter edges**).
 * **Overhanging ESP32-S3 Antenna Bay**: Extends the internal cavity **`6.65 mm`** past the top PCB edge to enclose and protect the `5.83 mm` overhanging `ESP32-S3-WROOM-1` (`U5`) PCB antenna with `0.82 mm` tip clearance and zero nearby metal fasteners.
 * **PCB-Level Split Line with Interlocking Lip & Shrouded J4 Pocket**:
   * Splitting the shell at the PCB top surface (`Z = 1.60 mm`) allows the populated PCB to drop straight into the **Bottom Tray** onto `3.0 mm` standoffs (`0.70 mm` clearance below the longest through-hole solder joints on `J10` and `J4`).

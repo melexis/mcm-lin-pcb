@@ -59,6 +59,7 @@ roof_thickness = 2.00;
 standoff_height = 3.00;   // Clears -2.31 mm THT pins by 0.69 mm
 internal_top_height = 11.50; // Z=1.60 to Z=13.10 mm (clears 12.30 mm DC jack)
 corner_radius = 3.20;
+draft_angle_deg = 1.50;   // 1.5 deg mold-release draft angle on outer sidewalls (tapers away from Z=1.60 split line)
 top_edge_fillet = 1.60;   // Rounded top perimeter edge radius on Top Cover
 bot_edge_fillet = 1.60;   // Rounded bottom perimeter edge radius on Bottom Tray (inline with top)
 screw_cbore_d = 5.40;     // Ø5.40 mm counterbore for Ø2.5 pan-head screws (Farnell 5116767, Ø4.4 mm head)
@@ -96,40 +97,62 @@ module rounded_rect_2d(x0, y0, x1, y1, r) {
     }
 }
 
-// Helper: 3D Rounded Box with filleted top edge (radius r_top along top perimeter)
-module top_rounded_outer_shell(x0, y0, x1, y1, z0, z1, r_xy, r_top) {
+// Helper: 3D Rounded Box with mold-release draft angle (draft_deg) and filleted top edge (radius r_top)
+module top_rounded_outer_shell(x0, y0, x1, y1, z0, z1, r_xy, r_top, draft_deg = 0) {
+    tan_d = tan(draft_deg);
+    z_fillet_start = z1 - r_top;
+    draft_at_fillet = (z_fillet_start - z0) * tan_d;
     hull() {
-        // Lower section up to z1 - r_top
+        // Base slice at parting line z0
         translate([0, 0, z0])
-            linear_extrude(height = (z1 - r_top) - z0)
+            linear_extrude(height = 0.02)
                 rounded_rect_2d(x0, y0, x1, y1, r_xy);
-        // Rounded top cap via vertical slices (quarter-circle profile)
+        // Tapered slice at start of top fillet (z1 - r_top)
+        translate([0, 0, z_fillet_start - 0.02])
+            linear_extrude(height = 0.02)
+                rounded_rect_2d(
+                    x0 + draft_at_fillet, y0 + draft_at_fillet,
+                    x1 - draft_at_fillet, y1 - draft_at_fillet,
+                    max(0.2, r_xy - draft_at_fillet)
+                );
+        // Rounded top cap via vertical slices (quarter-circle profile + draft offset)
         steps = 8;
         for (i = [1 : steps]) {
             theta = (i / steps) * 90;
             dz = r_top * sin(theta);
-            inset = r_top * (1 - cos(theta));
-            translate([0, 0, z1 - r_top + dz - 0.02])
+            inset = draft_at_fillet + r_top * (1 - cos(theta));
+            translate([0, 0, z_fillet_start + dz - 0.02])
                 linear_extrude(height = 0.02)
                     rounded_rect_2d(x0 + inset, y0 + inset, x1 - inset, y1 - inset, max(0.2, r_xy - inset));
         }
     }
 }
 
-// Helper: 3D Rounded Box with filleted bottom edge (radius r_bot along bottom perimeter)
-module bottom_rounded_outer_shell(x0, y0, x1, y1, z0, z1, r_xy, r_bot) {
+// Helper: 3D Rounded Box with mold-release draft angle (draft_deg) and filleted bottom edge (radius r_bot)
+module bottom_rounded_outer_shell(x0, y0, x1, y1, z0, z1, r_xy, r_bot, draft_deg = 0) {
+    tan_d = tan(draft_deg);
+    z_fillet_end = z0 + r_bot;
+    draft_at_fillet = (z1 - z_fillet_end) * tan_d;
     hull() {
-        // Upper section from z0 + r_bot to z1
-        translate([0, 0, z0 + r_bot])
-            linear_extrude(height = z1 - (z0 + r_bot))
+        // Top slice at parting line z1
+        translate([0, 0, z1 - 0.02])
+            linear_extrude(height = 0.02)
                 rounded_rect_2d(x0, y0, x1, y1, r_xy);
-        // Rounded bottom cap via vertical slices (quarter-circle profile)
+        // Tapered slice at top of bottom fillet (z0 + r_bot)
+        translate([0, 0, z_fillet_end])
+            linear_extrude(height = 0.02)
+                rounded_rect_2d(
+                    x0 + draft_at_fillet, y0 + draft_at_fillet,
+                    x1 - draft_at_fillet, y1 - draft_at_fillet,
+                    max(0.2, r_xy - draft_at_fillet)
+                );
+        // Rounded bottom cap via vertical slices (quarter-circle profile + draft offset)
         steps = 8;
         for (i = [1 : steps]) {
             theta = (i / steps) * 90;
             dz = r_bot * sin(theta);
-            inset = r_bot * (1 - cos(theta));
-            translate([0, 0, z0 + r_bot - dz])
+            inset = draft_at_fillet + r_bot * (1 - cos(theta));
+            translate([0, 0, z_fillet_end - dz])
                 linear_extrude(height = 0.02)
                     rounded_rect_2d(x0 + inset, y0 + inset, x1 - inset, y1 - inset, max(0.2, r_xy - inset));
         }
@@ -142,8 +165,8 @@ module bottom_rounded_outer_shell(x0, y0, x1, y1, z0, z1, r_xy, r_bot) {
 module bottom_tray() {
     difference() {
         union() {
-            // 1. Main outer shell from z_bot_ext (-5.80) to z_split (+1.60) with rounded bottom perimeter
-            bottom_rounded_outer_shell(out_x0, out_y0, out_x1, out_y1, z_bot_ext, z_split, corner_radius, bot_edge_fillet);
+            // 1. Main outer shell from z_bot_ext (-5.80) to z_split (+1.60) with 1.5° mold-release draft & rounded bottom perimeter
+            bottom_rounded_outer_shell(out_x0, out_y0, out_x1, out_y1, z_bot_ext, z_split, corner_radius, bot_edge_fillet, draft_angle_deg);
 
             // 2. Inner interlocking alignment lip (Z = +1.60 to +2.80) along North & South walls
             translate([0, 0, z_split])
@@ -248,9 +271,9 @@ module top_cover_complete() {
 
     difference() {
         union() {
-            // 1. Main outer shell from z_split (+1.60) to z_top_ext (+15.10) with rounded top perimeter
+            // 1. Main outer shell from z_split (+1.60) to z_top_ext (+15.10) with 1.5° mold-release draft & rounded top perimeter
             difference() {
-                top_rounded_outer_shell(out_x0, out_y0, out_x1, out_y1, z_split, z_top_ext, corner_radius, top_edge_fillet);
+                top_rounded_outer_shell(out_x0, out_y0, out_x1, out_y1, z_split, z_top_ext, corner_radius, top_edge_fillet, draft_angle_deg);
 
                 // Main interior cavity (Z = +1.60 to +13.10)
                 translate([0, 0, z_split - 0.1])
@@ -270,17 +293,10 @@ module top_cover_complete() {
 
             // 3. Internal Shroud Wall around J4 LIN Cutout (Z = +3.50 to +13.10)
             // Uniform 1.60 mm thick shroud wall (X = 84.20..85.80, Y = -87.80..-72.40) closing off the view into the PCB interior around the uniform J4 cutout
-            difference() {
+            intersection() {
                 translate([84.20, -87.80, 3.50])
                     cube([out_x1 - 84.20, (-72.40) - (-87.80), z_top_in - 3.50]);
-                // Keep outside of enclosure trimmed to outer shell
-                difference() {
-                    translate([out_x0 - 5, out_y0 - 5, 3.0])
-                        cube([out_x1 - out_x0 + 10, out_y1 - out_y0 + 10, z_top_in]);
-                    translate([0, 0, 2.5])
-                        linear_extrude(height = z_top_in + 1.0)
-                            rounded_rect_2d(out_x0, out_y0, out_x1, out_y1, corner_radius);
-                }
+                top_rounded_outer_shell(out_x0, out_y0, out_x1, out_y1, z_split, z_top_ext, corner_radius, top_edge_fillet, draft_angle_deg);
             }
 
             // 4. Anti-Flex Top Hold-Down Pillars pressing on clear PCB edge zones (Z = +1.60 to +13.10)
