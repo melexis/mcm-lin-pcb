@@ -44,6 +44,8 @@ STANDOFF_H = 3.00     # Clears -2.305 mm bottom THT leads by 0.695 mm
 TOP_CAVITY_H = 11.50  # Z=1.60 to 13.10 mm (clears Z=12.295 mm DC barrel jack)
 CORNER_R = 3.20
 INNER_R = 1.20
+DRAFT_ANGLE_DEG = 1.50    # 1.5 deg mold-release draft angle on outer sidewalls (tapering away from Z=1.60 split line)
+DRAFT_TAN = float(np.tan(np.deg2rad(DRAFT_ANGLE_DEG)))
 TOP_EDGE_FILLET = 1.60    # Rounded top perimeter fillet radius on Top Cover
 BOT_EDGE_FILLET = 1.60    # Rounded bottom perimeter fillet radius on Bottom Tray (inline with top)
 SCREW_CBORE_R = 2.70      # Ø5.40 mm counterbore for Ø2.5 pan-head screws (Farnell 5116767, Ø4.4 mm head)
@@ -213,13 +215,15 @@ def standoff_pillar_radius_at_z(z_mid):
 
 
 def bottom_tray_outer_sdf_at_z(X, Y, z_mid):
-    """Apply a smooth quarter-circle fillet (radius BOT_EDGE_FILLET) along the bottom exterior perimeter."""
+    """Apply a 1.5-deg mold-release draft angle away from Z_SPLIT plus a smooth quarter-circle bottom perimeter fillet."""
     z_fillet_end = Z_BOT_EXT + BOT_EDGE_FILLET
+    draft_inset = np.maximum(0.0, Z_SPLIT - np.maximum(z_mid, z_fillet_end)) * DRAFT_TAN
     if z_mid >= z_fillet_end:
-        inset = 0.0
+        fillet_inset = 0.0
     else:
         dz = np.clip(z_fillet_end - z_mid, 0.0, BOT_EDGE_FILLET)
-        inset = BOT_EDGE_FILLET - np.sqrt(np.maximum(0.0, BOT_EDGE_FILLET**2 - dz**2))
+        fillet_inset = BOT_EDGE_FILLET - np.sqrt(np.maximum(0.0, BOT_EDGE_FILLET**2 - dz**2))
+    inset = draft_inset + fillet_inset
     return rounded_rect_sdf(
         X, Y,
         OUT_X0 + inset, OUT_Y0 + inset,
@@ -283,18 +287,20 @@ def eval_bottom_tray_sdf(X, Y, z_mid):
 
 
 def top_cover_outer_sdf_at_z(X, Y, z_mid):
-    """Apply a smooth quarter-circle fillet (radius TOP_EDGE_FILLET) along the top exterior perimeter."""
+    """Apply a 1.5-deg mold-release draft angle away from Z_SPLIT plus a smooth quarter-circle top perimeter fillet."""
     z_fillet_start = Z_TOP_EXT - TOP_EDGE_FILLET
+    draft_inset = np.maximum(0.0, np.minimum(z_mid, z_fillet_start) - Z_SPLIT) * DRAFT_TAN
     if z_mid <= z_fillet_start:
-        inset = 0.0
+        fillet_inset = 0.0
     else:
         dz = np.clip(z_mid - z_fillet_start, 0.0, TOP_EDGE_FILLET)
-        inset = TOP_EDGE_FILLET - np.sqrt(np.maximum(0.0, TOP_EDGE_FILLET**2 - dz**2))
+        fillet_inset = TOP_EDGE_FILLET - np.sqrt(np.maximum(0.0, TOP_EDGE_FILLET**2 - dz**2))
+    inset = draft_inset + fillet_inset
     return rounded_rect_sdf(
         X, Y,
         OUT_X0 + inset, OUT_Y0 + inset,
         OUT_X1 - inset, OUT_Y1 - inset,
-         max(0.4, CORNER_R - inset),
+        max(0.4, CORNER_R - inset),
     )
 
 
@@ -790,11 +796,11 @@ def verify_clearance_against_pcb(pcb_stl_path):
 
     bot_breaks = [
         -5.80, -5.60, -5.40, -5.20, -5.00, -4.80, -4.60, -4.40, -4.20,
-        -3.20, -3.00, -2.80,
-        0.00, 1.60, 2.80,
+        -3.70, -3.20, -3.00, -2.80,
+        -1.50, 0.00, 1.60, 2.80,
     ]
     top_breaks = [
-        1.60, 3.05, 3.50, 5.00, 5.25, 11.10, 12.60, 13.10,
+        1.60, 3.05, 3.50, 5.00, 5.25, 7.20, 9.20, 11.10, 12.60, 13.10,
         13.50, 13.70, 13.90, 14.10, 14.30, 14.50, 14.70, 14.90, 15.10,
     ]
 
@@ -1003,6 +1009,24 @@ def render_preview_sheet(out_png, tris_bot, tris_top, X, Y, text_sdf):
     plt.close(fig)
     print(f"Saved preview image to {out_png}")
 
+    # Also save a clean standalone 3D isometric picture of the boxed device for the root README
+    hero_png = os.path.join(os.path.dirname(out_png), "MCM-LIN-enclosure-3d.png")
+    fig_h = plt.figure(figsize=(7.5, 6.2), dpi=160, facecolor="#0f172a")
+    ax_h = fig_h.add_subplot(1, 1, 1, projection="3d", facecolor="#0f172a")
+    add_shaded_mesh(ax_h, tris_bot, np.array([0.22, 0.26, 0.32]), alpha=1.0)
+    add_3d_pcb_and_parts(ax_h, z_offset=0.0)
+    add_shaded_mesh(ax_h, tris_top, np.array([0.25, 0.52, 0.78]), alpha=0.95)
+    ax_h.view_init(elev=28, azim=-132)
+    ax_h.set_xlim(54, 100)
+    ax_h.set_ylim(-95, -35)
+    ax_h.set_zlim(-8, 22)
+    ax_h.set_box_aspect((46, 60, 30))
+    ax_h.axis("off")
+    plt.subplots_adjust(left=0.0, right=1.0, bottom=0.0, top=1.0)
+    fig_h.savefig(hero_png, dpi=160, facecolor="#0f172a")
+    plt.close(fig_h)
+    print(f"Saved standalone 3D image to {hero_png}")
+
 
 def main():
     out_dir = os.path.dirname(os.path.abspath(__file__))
@@ -1013,8 +1037,8 @@ def main():
     print("Building Bottom Tray 3D mesh...")
     bot_breaks = [
         -5.80, -5.60, -5.40, -5.20, -5.00, -4.80, -4.60, -4.40, -4.20,
-        -3.20, -3.00, -2.80,
-        0.00, 1.60, 2.80,
+        -3.70, -3.20, -3.00, -2.80,
+        -1.50, 0.00, 1.60, 2.80,
     ]
     tris_bot = generate_solid_stl_tris(xs, ys, bot_breaks, eval_bottom_tray_sdf)
 
@@ -1029,10 +1053,10 @@ def main():
     write_binary_stl(bot_stl, tris_bot_print, "MCM-LIN v1.2 Bottom Tray")
     print(f"Saved {bot_stl} ({len(tris_bot_print)} triangles)")
 
-    print("Building Top Cover 3D mesh (rounded top edge, uniform LIN cutout)...")
+    print("Building Top Cover 3D mesh (rounded top edge, 1.5-deg draft, uniform LIN cutout)...")
     text_sdf = build_top_text_sdf(X, Y)
     top_breaks = [
-        1.60, 3.05, 3.50, 5.00, 5.25, 11.10, 12.60, 13.10,
+        1.60, 3.05, 3.50, 5.00, 5.25, 7.20, 9.20, 11.10, 12.60, 13.10,
         13.50, 13.70, 13.90, 14.10, 14.30, 14.50, 14.70, 14.90, 15.10,
     ]
     tris_top = generate_solid_stl_tris(xs, ys, top_breaks, eval_top_cover_sdf, text_sdf=text_sdf)

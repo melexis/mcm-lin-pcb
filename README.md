@@ -6,7 +6,13 @@ control the [Melexis](https://www.melexis.com) products via [Local Interconnecte
 The MCM-LIN is a hardware platform which is built upon the [Espressif](https://www.espressif.com/) ESP32 and provides
 an easy to use evaluation setup for the Melexis LIN products.
 
-<img src="fabrication/v1_2/MCM-LIN-top.png" width="30%">
+<p align="center">
+  <img src="fabrication/v1_2/MCM-LIN-top.png" width="32%" alt="MCM-LIN v1.2 PCB">
+  &nbsp;&nbsp;&nbsp;
+  <img src="enclosure/MCM-LIN-enclosure-3d.png" width="38%" alt="MCM-LIN 3D Boxed Enclosure">
+</p>
+
+A 3D-printable and mold-ready two-piece benchtop enclosure (STLs, parametric OpenSCAD, and generator script) is available in [`enclosure/`](enclosure/README.md).
 
 To explore the schematic and layout one can clone this repository and install KiCad or use [KiCanvas](https://kicanvas.org/?github=https%3A%2F%2Fgithub.com%2Fmelexis%2Fmcm-lin-pcb).
 
